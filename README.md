@@ -55,7 +55,7 @@ so only that password can use it). Run it again after resetting the Corporate pa
 
 ## Central Team Manager logins
 
-The Central Team Manager portal (repo gemseducationindia/central-team-manager, https://gemseducationindia.github.io/central-team-manager/)
+The Central Team Manager portal (repo gemseducationindia/team-manager, https://gemseducationindia.github.io/team-manager/)
 signs in with these logins. A login made in the Users tab as "Central Team Manager" is a Central desk login with
 "manager": true (python logins.py manager NAME on): it sees the Central desk tab here and can open the portal. Admins open it too.
 The portal seals its own GitHub token ("ctm") to manager and admin logins in logins.json; publish.py copies "ctm" and "manager"
