@@ -10,6 +10,7 @@
     python logins.py list
     python logins.py business "dip.kumar@gemsedu.in" on     # also show the Business tab, for the login's campuses only
     python logins.py dispatch-token "github_pat_..."   # lets Corporate's Refresh button start a CRM pull (see README)
+    python logins.py manager "Central Team Manager" on   # a "central" login that can also turn agents on/off (team-manager portal)
     python logins.py admin "Corporate" on      # an admin login gets the Users tab: add, edit and remove logins in the dashboard
 
 Admins can also manage logins in the dashboard itself (Users tab). Each login carries a "meta" record encrypted to every admin's
@@ -110,6 +111,13 @@ if __name__ == "__main__":
         if sys.argv[3] == "on": e["business"] = True
         else: e.pop("business", None)
         save(d); print(f"business tab {sys.argv[3]} for {sys.argv[2]}")
+    elif cmd == "manager":
+        # Central Team Manager: turns central agents on/off in the team-manager portal; an admin opening it gives it the token
+        d = load(); e = d.get(uid(sys.argv[2]))
+        if not e: sys.exit("no such login")
+        if sys.argv[3] == "on": e["manager"] = True
+        else: e.pop("manager", None); e.pop("ctm", None)
+        save(d); print(f"manager {sys.argv[3]} for {sys.argv[2]}")
     elif cmd == "admin":
         # admin rights only take effect for meta records sealed after this; turn it on from an existing admin's Users tab
         # (Make admin) to re-seal every login's record for the new admin as well
