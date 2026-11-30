@@ -53,17 +53,10 @@ again (about a minute). That needs the `CRM_TOKEN` Actions secret, and a fine-gr
 Actions: Read and write, saved with `python logins.py dispatch-token "github_pat_..."` (encrypted to the Corporate login's key,
 so only that password can use it). Run it again after resetting the Corporate password.
 
-## Central Team Manager (team/)
+## Central Team Manager logins
 
-`site/team/` is the Central Team Manager page: the central team's manager switches each central desk agent (team.json) on or
-off for new enquiries. One switch changes both the CRM round robin (Assignment Rule "Central admissions desk") and the agent's
-Exotel phone (Primary Device available or not), so the manager no longer needs to ask anyone to do it.
-
-- The page holds no CRM or Exotel keys. A switch starts the "Central Team Manager" Actions run (team.yml → team.py) with a
-  GitHub token that can only start runs; the run uses the CRM_TOKEN, EXOTEL_API_KEY and EXOTEL_API_TOKEN secrets and publishes
-  the live state to the team-status branch (status.json), which the page reads. A change takes about 30 seconds.
-- Who can open it: admins, and logins made in the dashboard's Users tab as "Central Team Manager" (a Central desk login with
-  "manager": true). Admins use their own GitHub token; managers get theirs when an admin pastes the managers' token once on the
-  page (Manager access panel), and any manager added later gets it the next time an admin opens the page.
-- If the last agent is switched off, the CRM rule is switched off (the CRM needs at least one user on it); switching anyone on
-  turns it back on with just the agents who are on.
+The Central Team Manager portal (repo gemseducationindia/central-team-manager, https://gemseducationindia.github.io/central-team-manager/)
+signs in with these logins. A login made in the Users tab as "Central Team Manager" is a Central desk login with
+"manager": true (python logins.py manager NAME on): it sees the Central desk tab here and can open the portal. Admins open it too.
+The portal seals its own GitHub token ("ctm") to manager and admin logins in logins.json; publish.py copies "ctm" and "manager"
+into users.json.
