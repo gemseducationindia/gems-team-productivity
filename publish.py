@@ -8,7 +8,7 @@ Business tab for its campuses only. A counsellor login ("campuses": "counsellor"
 the Central desk tab with only that counsellor's own row. The central desk login ("campuses": "central", python logins.py add
 "Centraldesk" central) gets the Central desk tab for the whole desk and no call audit. A central login with "manager": true
 (python logins.py manager NAME on) is a Central Team Manager: it can also open the Central Team Manager portal
-(gemseducationindia/central-team-manager), where it turns central agents on or off. Admins open it too. Each file = RSA-OAEP(SHA-256)-wrapped AES key (256 bytes) + IV (12) + AES-256-GCM(gzip(JSON)).
+(gemseducationindia/team-manager), where it turns central agents on or off. Admins open it too. Each file = RSA-OAEP(SHA-256)-wrapped AES key (256 bytes) + IV (12) + AES-256-GCM(gzip(JSON)).
 """
 import gzip, json, os, secrets, shutil, sys
 from cryptography.hazmat.primitives import hashes, serialization
@@ -76,7 +76,7 @@ shutil.copytree(os.path.join(HERE, "site"), out)
 index = {}
 for u, e in logins.items():
     data = subset(src, e["campuses"], e.get("business", False), e.get("person"))
-    if e.get("manager"): data["manager"] = True   # Central Team Manager login: can open the central-team-manager portal
+    if e.get("manager"): data["manager"] = True   # Central Team Manager login: can open the team-manager portal
     k, iv = secrets.token_bytes(32), secrets.token_bytes(12)
     pub = serialization.load_der_public_key(base64.b64decode(e["pub"]))
     wrapped = pub.encrypt(k, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
