@@ -52,3 +52,11 @@ Every login's Refresh button loads the newest published copy. For Corporate it a
 again (about a minute). That needs the `CRM_TOKEN` Actions secret, and a fine-grained GitHub token limited to this repo with
 Actions: Read and write, saved with `python logins.py dispatch-token "github_pat_..."` (encrypted to the Corporate login's key,
 so only that password can use it). Run it again after resetting the Corporate password.
+
+## Central Team Manager logins
+
+The Central Team Manager portal (repo gemseducationindia/team-manager, https://gemseducationindia.github.io/team-manager/)
+signs in with these logins. A login made in the Users tab as "Central Team Manager" is a Central desk login with
+"manager": true (python logins.py manager NAME on): it sees the Central desk tab here and can open the portal. Admins open it too.
+The portal seals its own GitHub token ("ctm") to manager and admin logins in logins.json; publish.py copies "ctm" and "manager"
+into users.json.

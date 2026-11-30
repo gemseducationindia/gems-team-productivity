@@ -6,7 +6,9 @@ Corporate ("all") gets both teams and the Business tab (business.json, see busin
 campuses or the central desk is inside; a school login with "business": true (python logins.py business NAME on) also gets the
 Business tab for its campuses only. A counsellor login ("campuses": "counsellor", python logins.py counsellor NAME EMAIL) gets
 the Central desk tab with only that counsellor's own row. The central desk login ("campuses": "central", python logins.py add
-"Centraldesk" central) gets the Central desk tab for the whole desk and no call audit. Each file = RSA-OAEP(SHA-256)-wrapped AES key (256 bytes) + IV (12) + AES-256-GCM(gzip(JSON)).
+"Centraldesk" central) gets the Central desk tab for the whole desk and no call audit. A central login with "manager": true
+(python logins.py manager NAME on) is a Central Team Manager: it can also open the Central Team Manager portal
+(gemseducationindia/team-manager), where it turns central agents on or off. Admins open it too. Each file = RSA-OAEP(SHA-256)-wrapped AES key (256 bytes) + IV (12) + AES-256-GCM(gzip(JSON)).
 """
 import gzip, json, os, secrets, shutil, sys
 from cryptography.hazmat.primitives import hashes, serialization
@@ -74,12 +76,13 @@ shutil.copytree(os.path.join(HERE, "site"), out)
 index = {}
 for u, e in logins.items():
     data = subset(src, e["campuses"], e.get("business", False), e.get("person"))
+    if e.get("manager"): data["manager"] = True   # Central Team Manager login: can open the team-manager portal
     k, iv = secrets.token_bytes(32), secrets.token_bytes(12)
     pub = serialization.load_der_public_key(base64.b64decode(e["pub"]))
     wrapped = pub.encrypt(k, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
     blob = gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0)
     open(os.path.join(out, e["file"]), "wb").write(wrapped + iv + AESGCM(k).encrypt(iv, blob, None))
-    index[u] = {k2: e[k2] for k2 in ("iter", "salt", "key", "file", "dispatch", "admin", "gh") if k2 in e}
+    index[u] = {k2: e[k2] for k2 in ("iter", "salt", "key", "file", "dispatch", "admin", "gh", "ctm", "manager") if k2 in e}
     print(f"{u[:8]}: {data['role']}, {len(data['campuses'])} campuses, {len(data['people'])} people{', business tab' if data.get('biz') else ''}")
 json.dump(index, open(os.path.join(out, "users.json"), "w"), indent=1)
 open(os.path.join(out, ".nojekyll"), "w").close()
