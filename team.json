@@ -1,0 +1,8 @@
+{
+ "rule": "Central admissions desk",
+ "agents": [
+  {"name": "Arya", "email": "arya.suresh@gemsedu.in", "exotel_user": "0eac5dcc51e84d219440279ef2ed8a2a"},
+  {"name": "Minakshi", "email": "minakshi.sharma@gemsedu.in", "exotel_user": "a4710e48b580424098c99829ba22d9c8"},
+  {"name": "Ritu", "email": "ritu.sharma@gemsedu.in", "exotel_user": "0b91b57cfa384c39ae85c175aa37d982"}
+ ]
+}

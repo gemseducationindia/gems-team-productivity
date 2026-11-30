@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Central Team Manager</title>
+<link rel="icon" href="../favicon.png">
+<style>
+/* Same look as the Productivity & Business Dashboard: light only, GEMS navy for emphasis, cyan for highlights. */
+:root {
+  --navy: #041E42; --cyan: #00A3E0; --cyan-ink: #0077A8; --tint: #E8F6FC;
+  --bg: #FFFFFF; --soft: #F5F5F7; --line: #E5E5EA; --line-2: #D2D2D7;
+  --ink: #1D1D1F; --ink-2: #424245; --muted: #6E6E73; --faint: #A1A1A6;
+  --ok: #1E8E3E; --ok-tint: #E6F4EA; --warn: #B26A00; --warn-tint: #FFF4E0; --bad: #C4302B; --bad-tint: #FCEBEA;
+  --radius: 14px; color-scheme: light;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 15px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+button, input { font: inherit; color: inherit; letter-spacing: inherit; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
+.wrap { max-width: 980px; margin: 0 auto; padding-inline: 16px; }
+@media (min-width: 900px) { .wrap { padding-inline: 32px; } }
+.logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: var(--navy); white-space: nowrap; }
+.logo img { width: 28px; height: 28px; }
+
+#gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: linear-gradient(180deg, #FFFFFF 0%, var(--soft) 100%); }
+.signin { width: 100%; max-width: 380px; display: grid; gap: 22px; text-align: center; }
+.signin .logo { justify-self: center; } .signin .logo img { width: 40px; height: 40px; }
+.signin h1 { font-size: 36px; line-height: 1.08; font-weight: 600; letter-spacing: -0.03em; margin: 0; }
+.signin p { margin: -10px 0 0; color: var(--muted); font-size: 16px; }
+.fields { display: grid; border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: #fff; text-align: left; }
+.fields input { font-size: 17px; border: 0; padding: 15px 16px; background: transparent; outline: none; }
+.fields input + input { border-top: 1px solid var(--line); }
+.fields:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 4px var(--tint); }
+.keep { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.btn-primary { border: 0; background: var(--navy); color: #fff; border-radius: 980px; padding: 13px 22px; font-size: 17px; font-weight: 500; cursor: pointer; }
+.btn-primary[disabled] { opacity: .6; cursor: progress; }
+.err { color: var(--bad); font-size: 14px; min-height: 1.2em; margin: -8px 0 0; }
+
+.top { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,.85); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); }
+.nav { height: 52px; display: flex; align-items: center; gap: 16px; }
+.who { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.who b { color: var(--ink); font-weight: 500; }
+.link { border: 0; background: none; color: var(--cyan-ink); cursor: pointer; padding: 4px 0; font-size: 13px; text-decoration: none; }
+@media (max-width: 640px) { .who .name { display: none; } }
+
+main { padding-block: 28px 64px; display: grid; gap: 28px; }
+h2 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+h3 { font-size: 17px; font-weight: 600; margin: 0; }
+.sub { margin: 4px 0 0; color: var(--muted); }
+.head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: #fff; border-radius: 980px; padding: 7px 16px; font-size: 14px; cursor: pointer; }
+.btn.dark { background: var(--navy); border-color: var(--navy); color: #fff; }
+.btn[disabled] { opacity: .5; cursor: progress; }
+.fresh { font-size: 12px; color: var(--muted); }
+
+.banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 12px; background: var(--tint); color: var(--navy); font-size: 14px; }
+.banner.warn { background: var(--warn-tint); color: #6b4000; }
+.banner.bad { background: var(--bad-tint); color: #8a1f1b; }
+.banner.ok { background: var(--ok-tint); color: #145c2a; }
+
+.agents { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.agent { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 14px; background: #fff; }
+.agent.on { border-color: #BFE3C9; box-shadow: inset 0 3px 0 var(--ok); }
+.agent.off { box-shadow: inset 0 3px 0 var(--line-2); }
+.agent.mixed { border-color: #F2D7A6; box-shadow: inset 0 3px 0 var(--warn); }
+.arow { display: flex; align-items: center; gap: 12px; }
+.av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--soft); color: var(--ink-2); flex: none; }
+.agent.on .av { background: var(--ok-tint); color: var(--ok); }
+.nm { font-size: 18px; font-weight: 600; }
+.state { font-size: 13px; color: var(--muted); }
+.agent.on .state { color: var(--ok); } .agent.mixed .state { color: var(--warn); }
+.switch { margin-left: auto; position: relative; width: 58px; height: 34px; border-radius: 980px; border: 0; background: var(--line-2); cursor: pointer; flex: none; transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.switch[aria-checked="true"] { background: var(--ok); }
+.switch[aria-checked="true"]::after { transform: translateX(24px); }
+.switch[disabled] { opacity: .5; cursor: progress; }
+.parts { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.part { display: flex; justify-content: space-between; gap: 8px; }
+.part > span:first-child { color: var(--muted); }
+.part > span:last-child { white-space: nowrap; text-align: right; }
+.oncall { color: var(--cyan-ink); }
+.yes { color: var(--ok); font-weight: 500; } .no { color: var(--ink-2); } .unk { color: var(--faint); }
+.working { font-size: 13px; color: var(--cyan-ink); display: flex; gap: 8px; align-items: center; }
+.dotspin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--tint); border-top-color: var(--cyan); animation: spin 1s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.panel { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; overflow: hidden; }
+.panel .ph { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.log { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.log li { display: flex; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.log li:last-child { border-bottom: 0; }
+.log time { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 128px; flex: none; }
+.log .e { color: var(--bad); font-size: 12px; }
+.empty { padding: 16px; color: var(--muted); font-size: 14px; }
+.pbody { padding: 16px; display: grid; gap: 12px; font-size: 14px; }
+.pbody ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row input { flex: 1; min-width: 200px; border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 12px; }
+.note { font-size: 12px; color: var(--muted); margin: 0; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 12px; padding: 3px 10px; border-radius: 980px; background: var(--soft); }
+.chip.ok { background: var(--ok-tint); color: var(--ok); } .chip.no { background: var(--warn-tint); color: var(--warn); }
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <form class="signin" id="signin" autocomplete="on">
+    <span class="logo"><img src="../logo.png" alt="GEMS">GEMS Education</span>
+    <h1>Central Team Manager</h1>
+    <p>Turn central desk agents on or off for new enquiries.</p>
+    <div class="fields">
+      <input id="user" name="username" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <input id="pass" name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    </div>
+    <label class="keep"><input type="checkbox" id="keep" checked> Keep me signed in on this device</label>
+    <button class="btn-primary" id="go" type="submit">Sign in</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div class="top"><div class="wrap"><nav class="nav">
+    <span class="logo"><img src="../logo.png" alt="GEMS">Central Team Manager</span>
+    <div class="who"><a class="link" href="../">Dashboard</a><span class="name">Signed in as <b id="whoName"></b></span><button class="link" id="signout">Sign out</button></div>
+  </nav></div></div>
+  <main class="wrap" id="page"></main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const REPO = "gemseducationindia/gems-team-productivity";
+  const SESSION = "gems-productivity-session";   // shared with the dashboard, so signing in there signs in here too
+  const $ = (s) => document.querySelector(s);
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+    return e;
+  }
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(SESSION)); } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem(SESSION, JSON.stringify(v)); } catch (e) {} },
+    clear() { try { localStorage.removeItem(SESSION); } catch (e) {} },
+  };
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const toB64 = (u) => { let s = ""; for (const x of new Uint8Array(u)) s += String.fromCharCode(x); return btoa(s); };
+  const enc = (s) => new TextEncoder().encode(s), utf8 = (b) => new TextDecoder().decode(b);
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const uidOf = async (name) => hex(await crypto.subtle.digest("SHA-256", enc("gems-productivity:" + name.trim().toLowerCase()))).slice(0, 32);
+  const users = async () => (await fetch("../users.json?t=" + Date.now(), { cache: "no-store" })).json();
+  const OAEP = { name: "RSA-OAEP", hash: "SHA-256" };
+
+  // ---------- sign in: the password opens the login's private key, which opens its GitHub token ----------
+  let ME = null;   // {u, name, admin, manager, pk}
+  let TOKEN = null;  // GitHub token that can start the Central Team Manager run (a manager's "ctm", or an admin's "gh")
+  let GH = null;     // admins only: the token that can also save logins.json
+  let CTM = null;    // the managers' token, when this login can open it
+  let SESS = null;
+
+  async function derive(entry, pass) {
+    const base = await crypto.subtle.importKey("raw", enc(pass), "PBKDF2", false, ["deriveBits"]);
+    return crypto.subtle.deriveBits({ name: "PBKDF2", salt: b64(entry.salt), iterations: entry.iter, hash: "SHA-256" }, base, 256);
+  }
+  const rsaOpen = async (pk, s) => utf8(await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b64(s)));
+  async function unlock(u, entry, raw) {
+    const kek = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const kb = b64(entry.key);
+    const inner = JSON.parse(utf8(await crypto.subtle.decrypt({ name: "AES-GCM", iv: kb.slice(0, 12) }, kek, kb.slice(12))));
+    const pk = await crypto.subtle.importKey("pkcs8", b64(inner.pk), OAEP, false, ["decrypt"]);
+    ME = { u, name: inner.name, admin: !!entry.admin, manager: !!entry.manager, pk };
+    GH = null; CTM = null;
+    if (entry.gh) try { GH = await rsaOpen(pk, entry.gh); } catch (e) {}
+    if (entry.ctm) try { CTM = await rsaOpen(pk, entry.ctm); } catch (e) {}
+    TOKEN = CTM || GH;
+  }
+  const showGate = () => { $("#gate").hidden = false; $("#app").hidden = true; $("#user").focus(); };
+
+  $("#signin").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("#err").textContent = ""; $("#go").disabled = true; $("#go").textContent = "Signing in…";
+    try {
+      const u = await uidOf($("#user").value), entry = (await users())[u];
+      if (!entry) throw new Error("bad");
+      const raw = await derive(entry, $("#pass").value);
+      await unlock(u, entry, raw);
+      if (!ME.admin && !ME.manager) { $("#err").textContent = "This login can't manage the central team. Ask the admin to make it a Central Team Manager."; return; }
+      SESS = { u, k: toB64(raw) };
+      if ($("#keep").checked) store.set(SESS);
+      $("#pass").value = "";
+      boot();
+    } catch (err) {
+      $("#err").textContent = "That username and password didn't match. Check them and try again.";
+    } finally { $("#go").disabled = false; $("#go").textContent = "Sign in"; }
+  });
+  $("#signout").onclick = () => { store.clear(); location.reload(); };
+  (async () => {
+    const s = store.get();
+    if (s && s.u && s.k) {
+      try { const entry = (await users())[s.u]; if (entry) { await unlock(s.u, entry, b64(s.k)); if (ME.admin || ME.manager) { SESS = s; boot(); return; } } } catch (e) {}
+    }
+    showGate();
+  })();
+
+  // ---------- GitHub ----------
+  const api = (path, opt = {}, tok = TOKEN) => fetch("https://api.github.com/repos/" + REPO + path, Object.assign({ cache: "no-store" }, opt, {
+    headers: Object.assign({ Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, tok ? { Authorization: "Bearer " + tok } : {}) }));
+  async function readStatus() {
+    let r = await api(`/contents/status.json?ref=team-status&t=${Date.now()}`);
+    if (r.status === 401 || r.status === 403) r = await api(`/contents/status.json?ref=team-status&t=${Date.now()}`, {}, null);
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("GitHub " + r.status);
+    const j = await r.json();
+    return JSON.parse(utf8(b64(j.content.replace(/\n/g, ""))));
+  }
+  async function dispatch(inputs) {
+    if (!TOKEN) throw new Error("This login isn't connected yet. Ask the admin to open this page once to give it access.");
+    const r = await api("/actions/workflows/team.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 || r.status === 404 ? "GitHub didn't accept this login's access token. Ask the admin to set it again." : "GitHub " + r.status);
+  }
+  const reqId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function untilDone(req, maxSec = 150) {
+    const t0 = Date.now();
+    await wait(8000);
+    while (Date.now() - t0 < maxSec * 1000) {
+      try { const s = await readStatus(); if (s && s.req === req) return s; } catch (e) {}
+      await wait(4000);
+    }
+    throw new Error("No answer yet. The change may still go through; check again in a minute.");
+  }
+
+  // ---------- state + actions ----------
+  const S = { st: null, busy: null, msg: null, bad: false, checking: false, err: null };
+  async function check() {
+    if (S.checking || S.busy) return;
+    S.checking = true; render();
+    try { const req = reqId(); await dispatch({ action: "status", req, by: ME.name }); S.st = await untilDone(req, 120); S.err = null; }
+    catch (e) { S.err = e.message; }
+    S.checking = false; render();
+  }
+  async function toggle(a, on) {
+    if (S.busy) return;
+    const others = S.st.agents.filter((x) => x.email !== a.email && x.crm);
+    if (!on && !others.length && !confirm(`${a.name} is the last agent taking new enquiries. Turn ${a.name} off anyway? New leads will stay unassigned until someone is turned on.`)) return;
+    S.busy = a.email; S.msg = null; render();
+    try {
+      const req = reqId();
+      await dispatch({ action: "set", agent: a.email, available: on ? "true" : "false", by: ME.name, req });
+      S.st = await untilDone(req);
+      const last = S.st.last || {};
+      if (last.errors && last.errors.length) { S.msg = `Couldn't fully turn ${a.name} ${on ? "on" : "off"}: ${last.errors.join("; ")}`; S.bad = true; }
+      else { S.msg = `${a.name} is now ${on ? "on: getting new leads and inbound calls" : "off: no new leads or inbound calls"}.`; S.bad = false; }
+    } catch (e) { S.msg = e.message; S.bad = true; }
+    S.busy = null; render();
+  }
+
+  // ---------- views ----------
+  const fmtTime = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : fmtTime(iso); };
+  const yn = (v, yes, no) => v === null || v === undefined ? h("span", { class: "unk" }, "Unknown") : h("span", { class: v ? "yes" : "no" }, v ? yes : no);
+
+  function agentCard(a, exo) {
+    const crm = a.crm, ex = exo ? a.exotel : null;
+    const on = exo ? crm && ex : crm, off = exo ? !crm && !ex : !crm;
+    const cls = on ? "on" : off ? "off" : "mixed";
+    const busy = S.busy === a.email;
+    const sw = h("button", { class: "switch", role: "switch", "aria-checked": String(!!on), "aria-label": `${a.name} available`, disabled: !!S.busy || S.checking || !TOKEN,
+      onclick: () => toggle(a, !on) });
+    const state = busy ? h("div", { class: "working" }, h("span", { class: "dotspin" }), "Updating CRM and Exotel…")
+      : h("div", { class: "state" }, on ? "Available" : off ? "Not available" : "Partly on: tap to turn fully " + (crm ? "off" : "on"));
+    return h("div", { class: "agent " + cls },
+      h("div", { class: "arow" }, h("span", { class: "av" }, a.name[0]), h("div", null, h("div", { class: "nm" }, a.name), state), sw),
+      h("div", { class: "parts" },
+        h("div", { class: "part" }, h("span", null, "New leads (CRM round robin)"), yn(crm, "Getting leads", "Not getting leads")),
+        h("div", { class: "part" }, h("span", null, "Inbound calls (Exotel)"), exo ? h("span", null, yn(ex, "Ringing", "Not ringing"), a.exotel_busy ? h("span", { class: "oncall" }, " · on a call") : null) : h("span", { class: "unk" }, "Not connected yet"))));
+  }
+
+  function managerSetup() {
+    // admins only: give Central Team Manager logins the token that starts the run (stored sealed to each login's public key)
+    const box = h("div", { class: "pbody" });
+    const inp = h("input", { type: "password", placeholder: "github_pat_…", autocomplete: "off", spellcheck: "false" });
+    const out = h("p", { class: "note" });
+    const chips = h("div", { class: "chips" }, h("span", { class: "chip" }, "Loading manager logins…"));
+    box.append(
+      h("p", { style: "margin:0" }, CTM ? "Managers have access. Paste a new token below only if you want to replace it." : "Central Team Manager logins need their own GitHub token, limited to starting this page's run, so they can turn agents on and off. You paste it once; it is stored encrypted so only their passwords and admin passwords can open it."),
+      h("ol", null,
+        h("li", null, "Signed in to GitHub as gemseducationindia, open ", h("a", { href: "https://github.com/settings/personal-access-tokens/new", target: "_blank", rel: "noopener" }, "New fine-grained token"), "."),
+        h("li", null, "Name it Central Team Manager. Repository access: Only select repositories → gems-team-productivity."),
+        h("li", null, "Permissions → Repository → Actions: “Read and write”. Nothing else. Generate, copy, paste here.")),
+      h("div", { class: "row" }, inp, h("button", { class: "btn dark", onclick: async (ev) => {
+        ev.target.disabled = true; out.textContent = "Saving…";
+        try { await saveCtm(inp.value.trim()); inp.value = ""; out.textContent = "Saved. Every Central Team Manager login can now turn agents on and off."; await listManagers(chips); }
+        catch (e) { out.textContent = e.message; }
+        ev.target.disabled = false;
+      } }, "Save token")), out,
+      h("div", null, h("div", { class: "note", style: "margin-bottom:6px" }, "Central Team Manager logins (add or remove them in the dashboard's Users tab):"), chips));
+    listManagers(chips);
+    return h("div", { class: "panel" }, h("div", { class: "ph" }, h("h3", null, "Manager access"), h("span", { class: "fresh" }, "Only admins see this")), box);
+  }
+
+  // ---------- admin: seal the managers' token ----------
+  async function ghRead(path, ref) {
+    const r = await api(`/contents/${path}?ref=${ref}&t=${Date.now()}`, {}, GH);
+    if (!r.ok) throw new Error(`Couldn't read ${path} (GitHub ${r.status})`);
+    const j = await r.json();
+    return { sha: j.sha, json: JSON.parse(utf8(b64(j.content.replace(/\n/g, "")))) };
+  }
+  const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
+  async function ghWrite(path, ref, obj, sha, message) {
+    const r = await api(`/contents/${path}`, { method: "PUT", body: JSON.stringify({ message, content: toB64(enc(JSON.stringify(sorted(obj), null, 1) + "\n")), sha, branch: ref }) }, GH);
+    if (r.status === 409 || r.status === 422) throw Object.assign(new Error("changed"), { conflict: true });
+    if (!r.ok) throw new Error(`Couldn't save ${path} (GitHub ${r.status})`);
+  }
+  async function edit(path, ref, change, message) {
+    for (let i = 0; i < 3; i++) {
+      const { sha, json } = await ghRead(path, ref);
+      if (!(await change(json))) return json;
+      try { await ghWrite(path, ref, json, sha, message); return json; } catch (e) { if (!e.conflict) throw e; }
+    }
+    throw new Error("Someone else is saving logins right now, try again in a minute");
+  }
+  const wrapFor = async (pub, s) => toB64(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, await crypto.subtle.importKey("spki", b64(pub), OAEP, false, ["encrypt"]), enc(s)));
+  const needsCtm = (e) => e.manager || e.admin;
+  async function sealCtm(tok, onlyMissing) {
+    const sealed = {};
+    const L = await edit("logins.json", "main", async (L) => {
+      let changed = false;
+      for (const [u, e] of Object.entries(L)) {
+        if (!needsCtm(e)) { if (e.ctm) { delete e.ctm; changed = true; } continue; }
+        if (onlyMissing && e.ctm) continue;
+        e.ctm = await wrapFor(e.pub, tok); sealed[u] = e.ctm; changed = true;
+      }
+      return changed;
+    }, "Central Team Manager: give manager logins access");
+    if (Object.keys(sealed).length) {   // the published sign-in index too, so it works now rather than after the next refresh
+      try { await edit("users.json", "gh-pages", async (idx) => { let c = false; for (const [u, v] of Object.entries(sealed)) if (idx[u]) { idx[u].ctm = v; if (L[u].manager) idx[u].manager = true; c = true; } return c; }, "Central Team Manager: update sign-in"); } catch (e) {}
+    }
+    return L;
+  }
+  async function saveCtm(tok) {
+    if (!GH) throw new Error("This admin login has no GitHub token yet. Set it in the dashboard's Users tab first.");
+    if (!tok) throw new Error("Paste the token first");
+    const r = await api("/actions/workflows/team.yml", {}, tok);
+    if (!r.ok) throw new Error(`GitHub didn't accept that token (${r.status}). Check it is for gems-team-productivity with Actions read and write.`);
+    await sealCtm(tok, false);
+    CTM = tok; TOKEN = CTM;
+  }
+  async function listManagers(el) {
+    try {
+      const { json: L } = await ghRead("logins.json", "main");
+      // a manager added in the Users tab since the token was saved: give it access now
+      if (CTM && Object.values(L).some((e) => needsCtm(e) && !e.ctm)) await sealCtm(CTM, true);
+      const names = await Promise.all(Object.entries(L).filter(([, e]) => e.manager).map(async ([u, e]) => {
+        let name = u === ME.u ? ME.name : null;
+        try { const w = e.meta && e.meta.w && e.meta.w[ME.u]; if (w && !name) {
+          const k = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt({ name: "RSA-OAEP" }, ME.pk, b64(w)), "AES-GCM", false, ["decrypt"]);
+          const c = b64(e.meta.c); name = JSON.parse(utf8(await crypto.subtle.decrypt({ name: "AES-GCM", iv: c.slice(0, 12) }, k, c.slice(12)))).name; } } catch (err) {}
+        return { name: name || "(name not recorded)", ok: !!(e.ctm || CTM) };
+      }));
+      el.replaceChildren(...(names.length ? names.map((n) => h("span", { class: "chip " + (n.ok ? "ok" : "no") }, n.name + (n.ok ? "" : " · no access yet")))
+        : [h("span", { class: "chip" }, "None yet. In the dashboard: Users → Add user → Central Team Manager.")]));
+    } catch (e) { el.replaceChildren(h("span", { class: "chip no" }, e.message)); }
+  }
+
+  function render() {
+    const st = S.st, parts = [];
+    parts.push(h("div", { class: "head" },
+      h("div", null, h("h2", null, "Central desk agents"), h("p", { class: "sub" }, "Switch an agent off when they are on leave or busy, and on when they are back. Off means no new CRM leads and no inbound Exotel calls.")),
+      h("div", { style: "display:flex;gap:12px;align-items:center" },
+        st && st.updated ? h("span", { class: "fresh" }, "Checked " + ago(st.updated)) : null,
+        h("button", { class: "btn", disabled: S.checking || !!S.busy || !TOKEN, onclick: check }, S.checking ? "Checking…" : "Check now"))));
+    if (!TOKEN) parts.push(h("div", { class: "banner warn" }, ME.admin ? "Set the managers' token below, or your admin GitHub token in the dashboard's Users tab, to make changes here." : "This login isn't connected yet. Ask the admin (Dr Jay Vora) to open this page once; it then gets access automatically."));
+    if (S.msg) parts.push(h("div", { class: "banner " + (S.bad ? "bad" : "ok") }, S.msg));
+    if (S.err && !st) parts.push(h("div", { class: "banner bad" }, "Couldn't check who is on: " + S.err));
+    if (!st) parts.push(h("div", { class: "panel" }, h("div", { class: "empty" }, S.checking ? "Checking the CRM and Exotel… this takes about 30 seconds." : "No status yet.")));
+    else {
+      const exo = st.exotel_connected;
+      if (!exo) parts.push(h("div", { class: "banner warn" }, "Exotel isn't connected yet, so only the CRM round robin changes. Add the EXOTEL_API_KEY and EXOTEL_API_TOKEN secrets to the repository."));
+      if (st.agents.every((a) => !a.crm)) parts.push(h("div", { class: "banner bad" }, "Nobody is taking new enquiries. New leads stay unassigned until you turn someone on."));
+      parts.push(h("div", { class: "agents" }, st.agents.map((a) => agentCard(a, exo))));
+      const log = st.log || [];
+      parts.push(h("div", { class: "panel" }, h("div", { class: "ph" }, h("h3", null, "Recent changes"), h("span", { class: "fresh" }, "India time")),
+        log.length ? h("ul", { class: "log" }, log.slice(0, 20).map((l) => h("li", null, h("time", null, fmtTime(l.at)),
+          h("div", null, h("b", null, l.agent), l.on ? " turned on" : " turned off", l.by ? " by " + l.by : "",
+            l.errors && l.errors.length ? h("div", { class: "e" }, l.errors.join("; ")) : null))))
+          : h("div", { class: "empty" }, "No changes made here yet.")));
+    }
+    if (ME.admin) parts.push(managerSetup());
+    $("#page").replaceChildren(...parts);
+  }
+
+  async function boot() {
+    $("#gate").hidden = true; $("#app").hidden = false;
+    $("#whoName").textContent = ME.name;
+    try { S.st = await readStatus(); } catch (e) {}
+    render();
+    // the published status may be old or changed in the CRM since: read the live state when the page opens
+    if (TOKEN && (!S.st || Date.now() - new Date(S.st.updated) > 2 * 60 * 1000)) check();
+  }
+  setInterval(async () => {   // pick up changes another manager made
+    if (!ME || document.hidden || S.busy || S.checking) return;
+    try { const s = await readStatus(); if (s && (!S.st || s.updated !== S.st.updated)) { S.st = s; render(); } } catch (e) {}
+  }, 60 * 1000);
+})();
+</script>
+</body>
+</html>
