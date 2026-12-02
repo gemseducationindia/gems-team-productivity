@@ -393,9 +393,12 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     GH = null;
     if (entry.gh) try { GH = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b64(entry.gh))); DISPATCH = DISPATCH || GH; } catch (e) {}
     if (entry.dispatch) try { DISPATCH = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b64(entry.dispatch))); } catch (e) {}
+    ASKTOK = null;   // the Ask GEMS token (ask/seal_token.py): an admin passes it on to logins made in the Users tab
+    if (entry.ask) try { ASKTOK = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b64(entry.ask))); } catch (e) {}
     return data;
   }
   const showGate = () => { $("#gate").hidden = false; $("#app").hidden = true; $("#user").focus(); };
+  let ASKTOK = null;
   let PK = null;         // this login's private key; it also opens the login's call audit keys
   let ME = null;         // {admin, pk, name}: admins get the Users tab
   let GH = null;         // admins only: a GitHub token limited to this repo, used by the Users tab to save logins
@@ -962,7 +965,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     }
     return false;
   }
-  const pubFields = (e) => Object.fromEntries(["iter", "salt", "key", "file", "dispatch", "admin", "gh", "ctm", "manager"].filter((k) => k in e).map((k) => [k, e[k]]));
+  const pubFields = (e) => Object.fromEntries(["iter", "salt", "key", "file", "dispatch", "admin", "gh", "ctm", "manager", "ask"].filter((k) => k in e).map((k) => [k, e[k]]));
   async function startRefresh() {
     try { const r = await api("/actions/workflows/refresh.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) }); return r.ok; } catch (e) { return false; }
   }
@@ -1011,7 +1014,8 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     const kp = await newKeyPair(), sealed = await sealKey(name, kp.pk, pass);
     await saveLogins(async (L) => {
       if (L[u]) throw new Error(`There is already a login called ${name}`);
-      L[u] = Object.assign({ campuses: sc.campuses, pub: kp.pub, file: "d-" + u.slice(0, 16) + ".enc", meta: await sealMeta(L, { name, pk: kp.pk, pw: pass }) }, sealed.fields, sc.business ? { business: true } : {}, sc.manager ? { manager: true } : {});
+      L[u] = Object.assign({ campuses: sc.campuses, pub: kp.pub, file: "d-" + u.slice(0, 16) + ".enc", meta: await sealMeta(L, { name, pk: kp.pk, pw: pass }) }, sealed.fields, sc.business ? { business: true } : {}, sc.manager ? { manager: true } : {},
+        ASKTOK ? { ask: await wrapFor(kp.pub, enc(ASKTOK)) } : {});
     }, `Add login (Users tab)`);
     U.names[u] = name; U.keys[u] = kp.pk; U.pw[u] = pass;
     const ok = await startRefresh();
@@ -1043,7 +1047,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     await saveLogins(async (L) => {
       const e = L[u]; if (!e) throw new Error("That login was removed");
       Object.assign(e, sealed.fields);
-      if (fresh) e.pub = fresh.pub;
+      if (fresh) { e.pub = fresh.pub; if (ASKTOK) e.ask = await wrapFor(fresh.pub, enc(ASKTOK)); else delete e.ask; }
       e.meta = await sealMeta(L, { name, pk, pw: pass });   // the admin can look the password up later
     }, `Reset a password (Users tab)`);
     U.keys[u] = pk; U.pw[u] = pass;
