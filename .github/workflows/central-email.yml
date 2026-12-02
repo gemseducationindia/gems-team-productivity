@@ -1,7 +1,8 @@
 # Central admissions team daily summary email (central_email.py), Mon-Sat.
-# Started at 7:30 pm IST by a Claude scheduled task (workflow_dispatch, starts within a minute); the schedule below is a
-# backup at 7:45 pm IST in case that start is missed. central_email.py skips sending if the day's email already went out,
-# so the two starts never send twice. It also refuses to send outside Mon-Sat 7-10 pm IST (GitHub can start a schedule hours
+# Started at 7:30 pm IST by a Claude scheduled task (workflow_dispatch, starts within a minute); the schedule below adds
+# backups at 7:30, 8:00, 8:30, 9:00 and 9:30 pm IST in case that start is missed (1 Dec: the start was blocked and the single
+# 7:45 pm backup had not run by 9:44 pm). central_email.py skips sending if the day's email already went out, so the extra
+# starts never send twice. It also refuses to send outside Mon-Sat 7-10 pm IST (GitHub can start a schedule hours
 # late: on 22 Nov the Saturday backup ran at 2:03 am IST Sunday), on Sundays, or when the day has no calls or visits.
 # Needs secrets CRM_TOKEN ("key:secret"), TT_TO and TT_CC (comma-separated emails).
 name: Central team email
@@ -10,7 +11,11 @@ on:
     inputs:
       date: {description: "Day to report (YYYY-MM-DD); empty = today IST", required: false, default: ""}
   schedule:
-    - cron: "15 14 * * 1-6"   # 19:45 IST
+    - cron: "0 14 * * 1-6"    # 19:30 IST
+    - cron: "30 14 * * 1-6"   # 20:00 IST
+    - cron: "0 15 * * 1-6"    # 20:30 IST
+    - cron: "30 15 * * 1-6"   # 21:00 IST
+    - cron: "0 16 * * 1-6"    # 21:30 IST
 concurrency: {group: central-email, cancel-in-progress: false}
 permissions: {contents: read}
 jobs:
