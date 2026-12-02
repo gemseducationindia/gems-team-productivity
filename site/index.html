@@ -526,8 +526,26 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     if (D.role === "counsellor" || D.role === "central") { S.tab = "central"; S.period = "today"; }   // a central counsellor: own numbers, opening on Today
     else if (D.role !== "corporate") S.tab = "school";
     if (D.biz) S.tab = "business";   // open on the Business tab for every login that has it (Jay, 16 Nov 2026)
+    const want = openLink();
     render();
-    callAuditKeys().then((p) => { CALLS = p; if (p) { tabs(); preloadCalls(); } });
+    callAuditKeys().then((p) => { CALLS = p; if (p) { tabs(); preloadCalls(); if (want === "calls") { S.tab = "calls"; tabs(); showCalls(); } } });
+  }
+
+  // ---------- links from the GEMS Reports Hub: #tab=school&campus=gms-gurugram&period=month ----------
+  // only opens a tab this login already has; anything else falls back to the login's normal first tab
+  const slug = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  function openLink() {
+    const q = new URLSearchParams(location.hash.slice(1)), t = q.get("tab"), c = slug(q.get("campus") || ""), p = q.get("period");
+    const central = D.role === "corporate" || D.role === "central" || D.role === "counsellor", school = D.role !== "central" && D.role !== "counsellor";
+    if (t === "central" && central) S.tab = "central";
+    else if (t === "school" && school) S.tab = "school";
+    else if (t === "business" && D.biz) S.tab = "business";
+    const find = (list) => c ? list.findIndex((n) => slug(short(n)) === c || slug(n) === c) : -1;
+    if (S.tab === "school") { const i = find(D.campuses); if (i >= 0) S.campuses = new Set([i]); }
+    if (S.tab === "business") { const i = find(D.biz.campuses); if (i >= 0) S.bview = String(i); if (BPERIODS.some(([k]) => k === p)) S.bper = p; }
+    else if (PERIODS.some(([k]) => k === p)) S.period = p;
+    if (t) history.replaceState(null, "", location.pathname + location.search);
+    return t === "calls" ? "calls" : null;
   }
 
   // ---------- call audit: the call audit site seals this login's keys to its key pair (p/<id>.enc) and runs in a frame ----------
