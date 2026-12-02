@@ -1,0 +1,32 @@
+# Ask GEMS: one question from the Reports Hub's chat panel per run. The hub starts it with a token sealed to each login
+# (logins.json "ask"). The question arrives sealed to the Ask GEMS service key and the answer is saved sealed to the asker's
+# login key on the ask-answers branch, so this public run log never shows either. See ask/README.md.
+# Secrets: CLAUDE_CODE_OAUTH_TOKEN (claude setup-token, runs on the Claude plan), ASK_SERVICE_KEY, CRM_TOKEN.
+name: Ask GEMS
+run-name: Ask GEMS ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      id: {description: "Question id", required: true}
+      u: {description: "Login id", required: true}
+      q: {description: "Sealed question", required: true}
+permissions: {contents: write}
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "ask\nlogins.json", sparse-checkout-cone-mode: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm install -g --silent @anthropic-ai/claude-code
+      - run: node ask/run.mjs
+        env:
+          ASK_ID: ${{ inputs.id }}
+          ASK_U: ${{ inputs.u }}
+          ASK_Q: ${{ inputs.q }}
+          ASK_SERVICE_KEY: ${{ secrets.ASK_SERVICE_KEY }}
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
