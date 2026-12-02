@@ -111,6 +111,8 @@ try {
   console.log(`answered in ${Math.round((j.duration_ms || 0) / 1000)}s, ${j.num_turns} turns`);
 } catch (e) {
   console.log("failed:", String(e.message || e).replace(/[A-Za-z0-9+/=]{40,}/g, "…"));
-  await save({ ok: false, a: "Sorry, I couldn't answer that just now. Please try again in a minute." });
+  const expired = /oauth|401|authenticat|expired|invalid api key|log ?in/i.test(String(e.message || e));
+  await save({ ok: false, a: expired ? "Ask GEMS's Claude sign-in has expired, so it can't answer right now. Please tell the admin (renew it with `claude setup-token`)."
+    : "Sorry, I couldn't answer that just now. Please try again in a minute." });
   process.exitCode = 1;
 }
