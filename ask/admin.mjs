@@ -119,8 +119,10 @@ try {
     }
   }
 
+  // save only real changes (a new key, a new expiry date, or the Claude sign-in starting or stopping to work), not every check time
+  const strip = (o) => JSON.stringify(o, (k, v) => (k === "checked" ? undefined : v));
   const fresh = await getFile("ask/status.json");
-  await putFile("ask/status.json", JSON.stringify(status, null, 1) + "\n", fresh && fresh.sha, "Ask GEMS: sign-in status");
+  if (!fresh || strip(JSON.parse(fresh.text)) !== strip(status)) await putFile("ask/status.json", JSON.stringify(status, null, 1) + "\n", fresh && fresh.sha, "Ask GEMS: sign-in status");
   if (wrote.length) {
     // new proof each time keys change, sealed to every Admin login and to the service
     const N = randomBytes(24).toString("hex"), P = { service: await seal(N, servicePub) };
