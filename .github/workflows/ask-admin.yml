@@ -1,0 +1,31 @@
+# Ask GEMS sign-ins (see ask/admin.mjs). Started from the Reports Hub by an Admin login to renew the Claude sign-in or the
+# GitHub token, or to record their expiry dates; and once a day to check the Claude sign-in still works. The request arrives
+# sealed to the Ask GEMS service key, so this public run log never shows a token.
+name: Ask GEMS admin
+run-name: Ask GEMS admin ${{ inputs.id || 'daily check' }}
+on:
+  workflow_dispatch:
+    inputs:
+      id: {description: "Request id", required: false}
+      p: {description: "Sealed request", required: false}
+  schedule:
+    - cron: "40 0 * * *"   # 6:10 am IST
+concurrency: {group: ask-admin, cancel-in-progress: false}
+permissions: {contents: write, actions: write}
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm install -g --silent @anthropic-ai/claude-code
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "ask", sparse-checkout-cone-mode: false}
+      - run: node ask/admin.mjs
+        env:
+          ADM_ID: ${{ inputs.id }}
+          ADM_P: ${{ inputs.p }}
+          ASK_SERVICE_KEY: ${{ secrets.ASK_SERVICE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}

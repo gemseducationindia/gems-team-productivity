@@ -2,7 +2,7 @@
 // CLAUDE_CODE_OAUTH_TOKEN) with only the read-only tools in mcp.mjs, and saves the answer sealed to the asker's own login key on
 // the ask-answers branch, where the Reports Hub picks it up. Nothing readable is printed to the (public) run log.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,11 +26,15 @@ async function seal(obj, pubB64) {
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
   return Buffer.concat([Buffer.from(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, pub, k)), iv, Buffer.from(ct)]);
 }
-async function unseal(b) {
+async function unsealText(b) {
   const pk = await crypto.subtle.importKey("pkcs8", b64(process.env.ASK_SERVICE_KEY), OAEP, false, ["decrypt"]);
   const k = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b.slice(0, 256)), "AES-GCM", false, ["decrypt"]);
-  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(256, 268) }, k, b.slice(268))));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(256, 268) }, k, b.slice(268)));
 }
+const unseal = async (b) => JSON.parse(await unsealText(b));
+// a Claude sign-in renewed from the Reports Hub (ask/admin.mjs) is kept sealed in ask/claude.enc and wins over the secret
+const CLAUDE_FILE = join(HERE, "claude.enc");
+if (existsSync(CLAUDE_FILE)) process.env.CLAUDE_CODE_OAUTH_TOKEN = await unsealText(b64(readFileSync(CLAUDE_FILE, "utf8").trim()));
 
 async function gh(method, path, body) {
   const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, { method, body: body && JSON.stringify(body),
@@ -112,7 +116,7 @@ try {
 } catch (e) {
   console.log("failed:", String(e.message || e).replace(/[A-Za-z0-9+/=]{40,}/g, "…"));
   const expired = /oauth|401|authenticat|expired|invalid api key|log ?in/i.test(String(e.message || e));
-  await save({ ok: false, a: expired ? "Ask GEMS's Claude sign-in has expired, so it can't answer right now. Please tell the admin (renew it with `claude setup-token`)."
+  await save({ ok: false, a: expired ? "Ask GEMS's Claude sign-in has expired, so it can't answer right now. Please tell the admin: they can renew it on the Reports Hub (Who can see what, Ask GEMS sign-ins)."
     : "Sorry, I couldn't answer that just now. Please try again in a minute." });
   process.exitCode = 1;
 }

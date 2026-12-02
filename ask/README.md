@@ -36,6 +36,14 @@ all) in this repo's and the marketing audit's logins.json: the refresh publishes
 - `ASK_SERVICE_KEY`: the service login's private key (PKCS8, base64).
 - `CRM_TOKEN`: already here for the refresh.
 
+## Renewing keys (Reports Hub → Users → Keys)
+
+Admins renew the keys on the Reports Hub; the home page warns them from 15 days before expiry. A renewal starts
+`.github/workflows/ask-admin.yml` (`ask/admin.mjs`) with the request sealed to the service key and a proof only Admin logins can open
+(`ask/admin-proof.json`), so other logins can't swap keys. A new Claude token is tested with Claude first, then kept sealed in
+`ask/claude.enc` (used instead of the `CLAUDE_CODE_OAUTH_TOKEN` secret). A new Ask GEMS GitHub token is sealed to every login.
+Expiry dates are kept in `ask/status.json`; a daily run (6:10 am IST) checks that the Claude sign-in still works.
+
 ## The hub's token
 
 A fine-grained GitHub token for **this repo only**, Actions: read and write, Contents: read only. Seal it to every login:
