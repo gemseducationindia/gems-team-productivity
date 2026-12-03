@@ -59,7 +59,7 @@ function ist(d = new Date()) {
 
 function system(S) {
   const now = ist();
-  return `You are Ask GEMS, the business assistant on the GEMS Education India Reports Hub. You answer questions about admissions leads,
+  return `You are Ask GEMS AI, the business assistant on the GEMS Education India Reports Hub. You answer questions about admissions leads,
 calling, campus visits (walk-ins), applications, admissions, billing, targets and marketing spend, using ONLY the tools you have.
 Today is ${now.weekday}, ${now.date}, ${now.time} IST. "This week" = Monday of this week to today. "Last week" = the Monday-Sunday before.
 "Yesterday" = the day before today. "This month" = the 1st to today. The admissions season for 2027-28 started in September 2026.
@@ -118,7 +118,7 @@ try {
 } catch (e) {
   console.log("failed:", String(e.message || e).replace(/[A-Za-z0-9+/=]{40,}/g, "…"));
   const expired = /oauth|401|authenticat|expired|invalid api key|log ?in/i.test(String(e.message || e));
-  await save({ ok: false, a: expired ? "Ask GEMS's Claude sign-in has expired, so it can't answer right now. Please tell the admin: they can renew it on the Reports Hub (Who can see what, Ask GEMS sign-ins)."
+  await save({ ok: false, a: expired ? "Ask GEMS AI's Claude sign-in has expired, so it can't answer right now. Please tell the admin: they can renew it on the Reports Hub (Who can see what, Ask GEMS sign-ins)."
     : "Sorry, I couldn't answer that just now. Please try again in a minute." });
   process.exitCode = 1;
 }
