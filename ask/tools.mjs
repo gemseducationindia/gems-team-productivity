@@ -262,3 +262,58 @@ export async function crmLive(S, { what, from, to, group_by = "campus", campus }
     rows: [...agg.entries()].sort().map(([k, n]) => ({ [group_by]: k, count: n })),
     notes: "Straight from the CRM this minute. New leads leave out duplicates, tests and Physical form / bulk imports. Visits done = leads whose visit done date is in the range (the dashboards' walk-ins rule). Visits scheduled = visit entries whose visit DATE is in the range (a lead can have more than one)." };
 }
+
+// ---------- campus fact files: fees 2027-28, transport, facilities (public counsellor material, so every login may ask) ----------
+// Source: gems-counsellor-training campus-fact-files/campuses.js, kept in line with "GEMS Fee Structure 2027-28.xlsx".
+const FACTS = process.env.ASK_FACTS_URL || "https://gemseducationindia.github.io/gems-counsellor-training/campus-fact-files/campuses.js";
+const facts = () => once("facts", async () => {
+  const r = await fetch(FACTS + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error("campus fact files unavailable (" + r.status + ")");
+  const t = await r.text(), a = t.indexOf("["), b = t.lastIndexOf("]");
+  return JSON.parse(t.slice(a, b + 1));
+});
+const norm = (s) => String(s || "").toLowerCase().replace(/junior/g, "jr").replace(/senior/g, "sr").replace(/[^a-z0-9]/g, "");
+function findCampus(C, q) {   // every campus that matches, e.g. "Kochi" gives GMS Kochi and GMA Kochi
+  const n = norm(q).replace(/^(gms|gma|gse|gems|littlegems)/, "");
+  const hits = C.filter((c) => [c.slug, c.short, c.city].some((x) => norm(x).includes(n) || n.includes(norm(x).replace(/^(gms|gma|gse)/, ""))));
+  const exact = hits.filter((c) => norm(c.short) === norm(q) || norm(c.slug) === norm(q));
+  if (exact.length) return exact;
+  if (!hits.length) throw new Error(`no campus matches "${q}". Campuses: ${C.map((c) => c.short).join(", ")}`);
+  return hits;
+}
+const BOARDS = ["cambridge", "igcse", "icse", "cbse", "ib"];
+function gradeRows(rows, grade) {
+  const q = norm(grade), num = (String(grade).match(/\d+/) || [])[0], board = BOARDS.find((x) => q.includes(x));
+  let out = num ? rows.filter((r) => (String(r.grade).match(/\d+/) || [])[0] === num)
+    : rows.filter((r) => { const x = norm(r.grade), y = BOARDS.reduce((s, b) => s.replace(b, ""), q).replace(/grade/, ""); return x.includes(y) || y.includes(x); });
+  if (board && out.some((r) => norm(r.grade).includes(board))) out = out.filter((r) => norm(r.grade).includes(board));
+  return out;
+}
+const feeRow = (c, r) => ({ grade: r.grade, tuition: r.tuition, annual_term_fee: r.annual ?? null, total_per_year: r.tuition != null ? r.tuition + (r.annual || 0) : null,
+  class_size_max: r.max, ratio: r.ratio, timings: r.timings,
+  extras: Object.fromEntries(Object.entries(r.ex || {}).filter(([, v]) => v && v.cell && v.cell !== "–").map(([k, v]) => [k, v.cell])) });
+
+export async function campusInfo(S, { campus, topic = "fees", grade, area }) {
+  const C = await facts();
+  const list = campus ? findCampus(C, campus) : C;
+  const out = list.map((c) => {
+    const base = { campus: c.short, school: c.name, city: c.city, board: c.board, grades_offered: c.grades, fact_file_updated: c.updated };
+    if (topic === "fees") {
+      let rows = c.feeRows || [];
+      if (grade) rows = gradeRows(rows, grade);
+      return { ...base, academic_year: "2027-28", registration_fee_one_time: c.applicationFee, admission_fee_one_time: c.admissionFee,
+        other_costs: (c.extraFees || []).filter((x) => x.cell).map((x) => `${x.key}: ${x.cell}`), fees_by_grade: rows.map((r) => feeRow(c, r)),
+        notes: c.keyNotes, ...(grade && !rows.length ? { note: `no fee row for "${grade}"; grades listed: ${(c.feeRows || []).map((r) => r.grade).join(", ")}` } : {}) };
+    }
+    if (topic === "transport") {
+      let rows = (c.routes && c.routes.rows) || [];
+      if (area) { const a = norm(area); rows = rows.filter((r) => norm(r.area + " " + r.landmark).includes(a)); }
+      return { ...base, transport_fee_per_year_by_distance: c.transport, bus: c.bus, routes_total: c.routes && (c.routes.routes || c.routes.rows.length),
+        route_rows: rows.slice(0, 15).map((r) => ({ route: r.route, areas: r.area, landmarks: r.landmark, pickup: r.pick, drop: r.drop, ride: r.ride, distance: r.dist, fee: r.fee })),
+        ...(rows.length > 15 ? { more_routes: rows.length - 15 } : {}) };
+    }
+    if (topic === "facilities") return { ...base, facilities: c.facilities, technology: c.technology, tie_ups: c.tieups, curriculum: c.curriculum, notes: c.keyNotes };
+    return { ...base, registration_fee: c.applicationFee, admission_fee: c.admissionFee, notes: c.keyNotes };
+  });
+  return { source: "Campus fact files (fees are the 2027-28 fee structure)", campuses: out };
+}

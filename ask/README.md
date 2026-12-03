@@ -17,6 +17,8 @@ Answers take about a minute (mostly GitHub starting the machine).
 
 ## Tools (all read-only)
 
+- `campus_info`: the campus fact files (gems-counsellor-training `campus-fact-files/campuses.js`): 2027-28 fees by grade, one-time fees, transport fees and bus routes, facilities. Public counsellor material, so every login can ask about any campus.
+
 | Tool | Data | Who gets it |
 | --- | --- | --- |
 | `calling` | Exotel dials, connects, connect rate, talk time (productivity data) | every login, own scope |
