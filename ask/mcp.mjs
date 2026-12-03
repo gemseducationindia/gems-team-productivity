@@ -29,6 +29,11 @@ const TOOLS = [
     description: "Live counts straight from the CRM right now (up to 92 days): new leads, visits done (walk-ins), visits scheduled for given days, or applications started. Use for today or when the dashboard data may be a few hours old.",
     schema: { what: { type: "string", enum: ["new_leads", "visits_done", "visits_scheduled", "applications_started"] }, ...period,
       group_by: by(["campus", "source", "status", "day", "week", "month"]), campus }, required: ["what", "from", "to"] },
+  { name: "campus_info", run: T.campusInfo,
+    description: "Campus fact files for any campus: 2027-28 fees by grade (tuition, annual/term fee, total per year, registration and admission fee, uniform/books), transport fees, bus routes and areas served, facilities, curriculum, timings and class sizes. Use for any question about fees, facilities or transport.",
+    schema: { campus: { type: "string", description: "Campus, e.g. 'Gurugram', 'GMA Kochi', 'Vikhroli'. Leave out to compare all campuses." },
+      topic: { type: "string", enum: ["fees", "transport", "facilities", "overview"] }, grade: { type: "string", description: "Optional, e.g. 'Grade 2', 'Nursery', 'Jr KG'" },
+      area: { type: "string", description: "Transport only: a locality to find the bus route for" } }, required: [] },
 ].filter(Boolean);
 
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
