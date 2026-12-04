@@ -41,11 +41,5 @@ jobs:
           grep -cE '^! ' /tmp/out.txt | sed 's/^/Warnings (!): /' || true
           fails=$(grep -cE '^(FAIL|FIX FAIL|NOTE FAIL) ' /tmp/out.txt || true)
           echo "Failures: $fails"
-          if [ "$rc" -ne 0 ]; then
-            # Meta's hourly app limit (#4) is temporary: the next run catches up
-            if grep -q 'Application request limit reached\|HTTP Error 403' /tmp/out.txt && grep -q 'graph.facebook.com\|HTTPError' /tmp/out.txt; then
-              echo "Meta hourly call limit or 403; next run catches up"; exit 0
-            fi
-            echo "Script exited $rc:"; tail -3 /tmp/out.txt | grep -E '^(ERROR|[A-Za-z.]*Error)' || true; exit 1
-          fi
+          if [ "$rc" -ne 0 ]; then echo "Script exited $rc:"; tail -3 /tmp/out.txt | grep -E '^(ERROR|[A-Za-z.]*Error)' || true; exit 1; fi
           if [ "$fails" -ne 0 ]; then exit 1; fi
