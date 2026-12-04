@@ -1,0 +1,45 @@
+# GEMS Meta (Facebook/Instagram) lead forms -> CRM sync (hourly at :24 IST).
+# Started on time by the CRM's own scheduler (Server Script "GEMS start Meta sync (IST :24)", cron) via workflow_dispatch:
+# GitHub's own schedule runs up to hours late, so there is no schedule here.
+# The sync script holds parent data rules and is NOT kept in this public repo: it is downloaded from the CRM
+# (private file), checked against a pinned md5, and run. The log shows only counts and CRM lead IDs, never names or phones.
+# Needs secrets CRM_TOKEN ("key:secret") and META_TOKEN (DataFetcher_Read system user token).
+name: Meta lead forms to CRM sync
+on:
+  workflow_dispatch:
+concurrency: {group: meta-sync, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run sync
+        env:
+          FRAPPE_TOKEN: ${{ secrets.CRM_TOKEN }}
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          SCRIPT_MD5: 859efb79e322387797478e53c1f4867c
+        run: |
+          set -euo pipefail
+          tok="$(printf '%s' "$FRAPPE_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(token[[:space:]]+)?//; s/[[:space:]]+$//')"
+          export FRAPPE_TOKEN="$tok"
+          if [ -z "${META_TOKEN:-}" ]; then echo "Secret META_TOKEN is not set in this repo"; exit 1; fi
+          if ! curl -sfS -H "Authorization: token $tok" -o /tmp/meta_sync.py \
+               https://gemseducation.m.frappe.cloud/private/files/meta_sync.py; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: token $tok" \
+              https://gemseducation.m.frappe.cloud/api/method/frappe.auth.get_logged_user)
+            echo "Could not download the sync script; CRM login check returned HTTP $code"; exit 1
+          fi
+          echo "$SCRIPT_MD5  /tmp/meta_sync.py" | md5sum -c --quiet
+          cd /tmp
+          set +e
+          python3 -I /tmp/meta_sync.py create > /tmp/out.txt 2>&1
+          rc=$?
+          set -e
+          grep -E '^(NEW|SOURCE FIX):' /tmp/out.txt || true
+          grep -oE '^(CREATED|SOURCE FIXED) CRM-LEAD-[0-9-]+' /tmp/out.txt || true
+          grep -cE '^! ' /tmp/out.txt | sed 's/^/Warnings (!): /' || true
+          fails=$(grep -cE '^(FAIL|FIX FAIL|NOTE FAIL) ' /tmp/out.txt || true)
+          echo "Failures: $fails"
+          if [ "$rc" -ne 0 ]; then echo "Script exited $rc:"; tail -3 /tmp/out.txt | grep -E '^(ERROR|[A-Za-z.]*Error)' || true; exit 1; fi
+          if [ "$fails" -ne 0 ]; then exit 1; fi
