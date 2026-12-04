@@ -20,9 +20,15 @@ jobs:
           SCRIPT_MD5: 83509ad4faaf97aab8bb0ac9c8cd97fb
         run: |
           set -euo pipefail
-          tok="$(printf '%s' "$FRAPPE_TOKEN" | tr -d '\r\n ')"
-          curl -sfS -H "Authorization: token $tok" -o /tmp/gems_sync.py \
-            https://gemseducation.m.frappe.cloud/private/files/gems_sync.py
+          # same handling as central_email.py: the secret may be "key:secret" or "token key:secret"
+          tok="$(printf '%s' "$FRAPPE_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(token[[:space:]]+)?//; s/[[:space:]]+$//')"
+          export FRAPPE_TOKEN="$tok"
+          if ! curl -sfS -H "Authorization: token $tok" -o /tmp/gems_sync.py \
+               https://gemseducation.m.frappe.cloud/private/files/gems_sync.py; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: token $tok" \
+              https://gemseducation.m.frappe.cloud/api/method/frappe.auth.get_logged_user)
+            echo "Could not download the sync script; CRM login check returned HTTP $code"; exit 1
+          fi
           echo "$SCRIPT_MD5  /tmp/gems_sync.py" | md5sum -c --quiet
           cd /tmp
           set +e
