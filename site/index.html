@@ -722,12 +722,17 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     return ["0000-00-00", "9999-99-99"];
   }
   const GLABEL = { "Pre-Kindergarten": "EY1 Pre-KG", "Nursery": "EY2 Nursery", "Junior KG": "EY3 Junior KG", "Senior KG": "EY4 Senior KG" };
-  const glabel = (g) => GLABEL[g] || (/^Grade \d+$/.test(g) ? "Grade " + g.slice(6).padStart(2, "0") : g);
+  // GMA Kochi + GMS Kochi have no Pre-KG: Nursery = Pre EY, Junior KG = EY1, Senior KG = EY2; any Pre-KG data counts as Nursery (Jay, 4 Dec 2026)
+  const KOCHI = new Set(["GEMS Modern Academy - Kochi", "GEMS Millennium School - Kochi"]);
+  const KLABEL = { "Nursery": "Pre EY", "Junior KG": "EY1", "Senior KG": "EY2" };
+  const isKochi = (c) => KOCHI.has(D.biz.campuses[c]);
+  const glabel = (g, c) => (c != null && isKochi(c) && KLABEL[g]) || GLABEL[g] || (/^Grade \d+$/.test(g) ? "Grade " + g.slice(6).padStart(2, "0") : g);
   const BLANK = () => ({ leads: 0, vs: 0, vd: 0, hot: 0, warm: 0, wait: 0, normal: 0, rte: 0, adm: 0, all: 0, gross: 0, disc: 0, existing: 0, capacity: 0, est: 0 });
   // one cell per campus x grade for the period; money in paise so every sum is exact
   function bizCells() {
     const B = D.biz, [a, b] = brange(), cells = new Map(), inP = (d) => d != null && d >= a && d <= b;
-    const at = (c, g) => { const k = c * 1000 + g; if (!cells.has(k)) cells.set(k, Object.assign(BLANK(), { c, g })); return cells.get(k); };
+    const PK = D.biz.grades.indexOf("Pre-Kindergarten"), NU = D.biz.grades.indexOf("Nursery");
+    const at = (c, g) => { if (g === PK && NU >= 0 && isKochi(c)) g = NU; const k = c * 1000 + g; if (!cells.has(k)) cells.set(k, Object.assign(BLANK(), { c, g })); return cells.get(k); };
     for (const [c, g, cap, ex] of B.cap) { const x = at(c, g); x.capacity += cap; x.existing += ex; }
     for (const [c, g, ld, sd, dd, p] of B.leads) {
       const x = at(c, g); if (inP(ld)) { x.leads++; if (p === "H") x.hot++; if (p === "W") x.warm++; } if (inP(sd)) x.vs++; if (inP(dd)) x.vd++;
@@ -757,7 +762,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
       return rows;
     } else {
       const mine = S.bview === "total" ? cs : cs.filter((x) => x.c === +S.bview);
-      D.biz.grades.forEach((g, gi) => rows.push(Object.assign(sumCells(mine.filter((x) => x.g === gi)), { label: glabel(g) })));
+      D.biz.grades.forEach((g, gi) => rows.push(Object.assign(sumCells(mine.filter((x) => x.g === gi)), { label: glabel(g, S.bview === "total" ? null : +S.bview) })));
       rows.push(Object.assign(sumCells(mine), { label: "Total", total: true, tgt: tgtOf(S.bview === "total" ? D.biz.campuses.map((_, i) => i) : [+S.bview]) }));
     }
     return rows.filter(keep);
