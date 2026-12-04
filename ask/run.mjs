@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describeScope, scopeOf } from "./tools.mjs";
 import { logQuestion } from "./log.mjs";
+import { learn } from "./learn.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = process.env.GITHUB_REPOSITORY, BRANCH = "ask-answers";
@@ -117,6 +118,8 @@ try {
   await save({ ok: true, q, a: j.result, secs: Math.round((j.duration_ms || 0) / 1000) });
   await logQuestion({ u, q, how: "ai", secs: Math.round((j.duration_ms || 0) / 1000) }).catch(() => console.log("log not saved"));
   console.log(`answered in ${Math.round((j.duration_ms || 0) / 1000)}s, ${j.num_turns} turns`);
+  // teach the hub's instant engine this question (only stand-alone questions: a follow-up depends on the conversation)
+  if (!(Q.history || []).length && !process.env.ASK_DRY) console.log("pulse:", await learn(q).catch(() => "learning failed"));
 } catch (e) {
   console.log("failed:", String(e.message || e).replace(/[A-Za-z0-9+/=]{40,}/g, "…"));
   const expired = /oauth|401|authenticat|expired|invalid api key|log ?in/i.test(String(e.message || e));
