@@ -1,0 +1,40 @@
+# GEMS Pulse: teach the Reports Hub's instant engine questions the full AI answered before learning existed (new ones are learned
+# right after each AI answer, in ask.yml). Started by the hub's Pulse questions tab (admins). The questions arrive sealed to the
+# service key and the result is saved sealed (learned.enc on ask-answers), so this public log shows only counts. See ask/learn.mjs.
+name: GEMS Pulse learn
+on:
+  workflow_dispatch:
+    inputs:
+      q: {description: "Sealed questions", required: true}
+permissions: {contents: write}
+concurrency: {group: pulse-learn, cancel-in-progress: false}
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "ask\nlogins.json", sparse-checkout-cone-mode: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm install -g --silent @anthropic-ai/claude-code
+      - name: Claude sign-in (renewed from the hub, if any)
+        run: |
+          node -e '
+          const fs = require("fs"); if (!fs.existsSync("ask/claude.enc")) process.exit(0);
+          (async () => {
+            const b64 = (s) => Uint8Array.from(Buffer.from(s, "base64")), O = { name: "RSA-OAEP", hash: "SHA-256" };
+            const b = b64(fs.readFileSync("ask/claude.enc", "utf8").trim());
+            const pk = await crypto.subtle.importKey("pkcs8", b64(process.env.ASK_SERVICE_KEY), O, false, ["decrypt"]);
+            const k = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b.slice(0, 256)), "AES-GCM", false, ["decrypt"]);
+            const t = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(256, 268) }, k, b.slice(268)));
+            console.log("::add-mask::" + t); fs.appendFileSync(process.env.GITHUB_ENV, "CLAUDE_CODE_OAUTH_TOKEN=" + t + "\n");
+          })();'
+        env:
+          ASK_SERVICE_KEY: ${{ secrets.ASK_SERVICE_KEY }}
+      - run: node ask/learn.mjs
+        env:
+          ASK_Q: ${{ inputs.q }}
+          ASK_SERVICE_KEY: ${{ secrets.ASK_SERVICE_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ env.CLAUDE_CODE_OAUTH_TOKEN || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
