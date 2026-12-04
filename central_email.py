@@ -5,8 +5,8 @@ Usage: python3 central_email.py [YYYY-MM-DD] [--send] [--force]   (--send skips 
 - Incoming calls / outbound dials and incoming / outbound talk time are shown separately, plus the totals.
 - Connect = status Completed with duration > 0. Talk time = call durations. Unique dials = distinct numbers.
 - Visits booked / done: the dashboard's central desk visit rules (build.py), for that day.
-Env: CRM_TOKEN or FRAPPE_API_KEY + FRAPPE_API_SECRET; TT_TO, TT_CC (comma-separated).
-Sent Mon-Sat by .github/workflows/central-email.yml (started at 7:30 pm IST by a Claude scheduled task, backup schedule 7:45 pm IST); only sends Mon-Sat 7-10 pm IST, never on Sundays, never an all-zero day; recipients come from the TT_TO / TT_CC secrets.
+Env: CRM_TOKEN or FRAPPE_API_KEY + FRAPPE_API_SECRET; TT_TO, TT_CC (comma-separated); optional TT_CC_EXTRA.
+Sent Mon-Sat by .github/workflows/central-email.yml (started at 7:30 pm IST by a Claude scheduled task, backup schedule 7:45 pm IST); only sends Mon-Sat 7-10 pm IST, never on Sundays, never an all-zero day; recipients come from the TT_TO / TT_CC secrets plus TT_CC_EXTRA in the workflow file.
 """
 import json, os, subprocess, sys, tempfile, urllib.parse, urllib.request
 from collections import defaultdict
@@ -128,7 +128,9 @@ if SEND:
         print("already sent today, skipping:", subject); sys.exit(0)
     # The CRM silently drops CC addresses of users whose "Send Notifications For Email Threads" is off (18 Nov: Jay's copy
     # was lost this way), but never drops To addresses. So any such CC address is moved to To.
-    cc = [e.strip() for e in os.environ.get("TT_CC", "").split(",") if e.strip()]
+    # TT_CC_EXTRA (set in the workflow file) adds CC addresses without changing the TT_CC secret
+    cc = list(dict.fromkeys(e.strip() for e in (os.environ.get("TT_CC", "") + "," + os.environ.get("TT_CC_EXTRA", "")).split(",")
+                            if e.strip() and e.strip().lower() not in {t.strip().lower() for t in to.split(",")}))
     muted = {u["email"] for u in get("User", ["email"], [["email", "in", cc], ["thread_notify", "=", 0]])} if cc else set()
     if muted:
         print("moving to To (thread notifications off):", ", ".join(sorted(muted)))
