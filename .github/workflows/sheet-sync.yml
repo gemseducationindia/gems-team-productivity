@@ -1,0 +1,37 @@
+# GEMS Google lead sheet -> CRM sync (hourly at :56 IST).
+# Started on time by the CRM's own scheduler (Server Script "GEMS start GitHub jobs", cron) via workflow_dispatch:
+# GitHub's own schedule runs up to hours late, so there is no schedule here.
+# The sync script holds parent data rules and is NOT kept in this public repo: it is downloaded from the CRM
+# (private file), checked against a pinned md5, and run. The log shows only counts and CRM lead IDs, never names or phones.
+# Needs secret CRM_TOKEN ("key:secret").
+name: Sheet to CRM sync
+on:
+  workflow_dispatch:
+concurrency: {group: sheet-sync, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run sync
+        env:
+          FRAPPE_TOKEN: ${{ secrets.CRM_TOKEN }}
+          SCRIPT_MD5: 83509ad4faaf97aab8bb0ac9c8cd97fb
+        run: |
+          set -euo pipefail
+          tok="$(printf '%s' "$FRAPPE_TOKEN" | tr -d '\r\n ')"
+          curl -sfS -H "Authorization: token $tok" -o /tmp/gems_sync.py \
+            https://gemseducation.m.frappe.cloud/private/files/gems_sync.py
+          echo "$SCRIPT_MD5  /tmp/gems_sync.py" | md5sum -c --quiet
+          cd /tmp
+          set +e
+          python3 -I /tmp/gems_sync.py create > /tmp/out.txt 2>&1
+          rc=$?
+          set -e
+          grep -E '^(NEW|SOURCE FIX) \(' /tmp/out.txt || true
+          grep -oE '^(CREATED|SOURCE FIXED) CRM-LEAD-[0-9-]+' /tmp/out.txt || true
+          fails=$(grep -cE '^(FAIL|FIX FAIL|NOTE FAIL) ' /tmp/out.txt || true)
+          echo "Failures: $fails"
+          if [ "$rc" -ne 0 ]; then echo "Script exited $rc:"; tail -3 /tmp/out.txt | grep -E '^(ERROR|[A-Za-z.]*Error)' || true; exit 1; fi
+          if [ "$fails" -ne 0 ]; then exit 1; fi
