@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describeScope, scopeOf } from "./tools.mjs";
+import { logQuestion } from "./log.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = process.env.GITHUB_REPOSITORY, BRANCH = "ask-answers";
@@ -59,7 +60,7 @@ function ist(d = new Date()) {
 
 function system(S) {
   const now = ist();
-  return `You are Ask GEMS AI, the business assistant on the GEMS Education India Reports Hub. You answer questions about admissions leads,
+  return `You are GEMS Pulse, the business assistant on the GEMS Education India Reports Hub. You answer questions about admissions leads,
 calling, campus visits (walk-ins), applications, admissions, billing, targets and marketing spend, using ONLY the tools you have.
 Today is ${now.weekday}, ${now.date}, ${now.time} IST. "This week" = Monday of this week to today. "Last week" = the Monday-Sunday before.
 "Yesterday" = the day before today. "This month" = the 1st to today. The admissions season for 2027-28 started in September 2026.
@@ -114,11 +115,13 @@ try {
   const prompt = (history ? history + "\n\nNew question: " : "") + q;
   const j = await runClaude(prompt, scopeOf(entry));
   await save({ ok: true, q, a: j.result, secs: Math.round((j.duration_ms || 0) / 1000) });
+  await logQuestion({ u, q, how: "ai", secs: Math.round((j.duration_ms || 0) / 1000) }).catch(() => console.log("log not saved"));
   console.log(`answered in ${Math.round((j.duration_ms || 0) / 1000)}s, ${j.num_turns} turns`);
 } catch (e) {
   console.log("failed:", String(e.message || e).replace(/[A-Za-z0-9+/=]{40,}/g, "…"));
   const expired = /oauth|401|authenticat|expired|invalid api key|log ?in/i.test(String(e.message || e));
-  await save({ ok: false, a: expired ? "Ask GEMS AI's Claude sign-in has expired, so it can't answer right now. Please tell the admin: they can renew it on the Reports Hub (Who can see what, Ask GEMS sign-ins)."
+  try { const Q = await unseal(b64(sealedQ)); await logQuestion({ u, q: Q.q, how: "ai", ok: false }); } catch (err) {}
+  await save({ ok: false, a: expired ? "GEMS Pulse's Claude sign-in has expired, so it can't answer right now. Please tell the admin: they can renew it on the Reports Hub (Users, Keys)."
     : "Sorry, I couldn't answer that just now. Please try again in a minute." });
   process.exitCode = 1;
 }

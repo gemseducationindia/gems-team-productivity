@@ -1,0 +1,26 @@
+# GEMS Pulse: logs a question the Reports Hub answered instantly in the browser (questions that need the full AI are logged by
+# ask.yml). The question arrives sealed to the Ask GEMS service key and is saved sealed to the admins, so this public run log
+# never shows it. Admins read the log on the Reports Hub (Users → Pulse questions). See ask/log.mjs.
+name: GEMS Pulse log
+on:
+  workflow_dispatch:
+    inputs:
+      u: {description: "Login id", required: true}
+      q: {description: "Sealed question", required: true}
+permissions: {contents: write}
+concurrency: {group: pulse-log, cancel-in-progress: false}
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "ask\nlogins.json", sparse-checkout-cone-mode: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: node ask/log.mjs
+        env:
+          ASK_U: ${{ inputs.u }}
+          ASK_Q: ${{ inputs.q }}
+          ASK_SERVICE_KEY: ${{ secrets.ASK_SERVICE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
