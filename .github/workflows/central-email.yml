@@ -1,5 +1,6 @@
 # Central admissions team daily summary email (central_email.py), Mon-Sat.
-# Started at 7:30 pm IST by a Claude scheduled task (workflow_dispatch, starts within a minute); the schedule below adds
+# Started at 7:30 pm IST by the CRM scheduler (Server Script "GEMS start GitHub jobs", workflow_dispatch, starts within a
+# minute; 4 Dec: GitHub schedules ran 1-9 h late) and a Claude task at 7:50 pm; the schedule below adds
 # backups at 7:30, 8:00, 8:30, 9:00 and 9:30 pm IST in case that start is missed (1 Dec: the start was blocked and the single
 # 7:45 pm backup had not run by 9:44 pm). central_email.py skips sending if the day's email already went out, so the extra
 # starts never send twice. It also refuses to send outside Mon-Sat 7-10 pm IST (GitHub can start a schedule hours
