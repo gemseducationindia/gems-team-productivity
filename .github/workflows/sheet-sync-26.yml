@@ -1,0 +1,54 @@
+# GEMS Google lead sheet -> CRM sync + repeat-enquiry clean-up (hourly at :26 IST). Second, older-script safety-net run
+# alongside sheet-sync.yml (:56); replaces the Claude scheduled task "sync + repeat clean-up v6 (IST :26)".
+# Started on time by the CRM's own scheduler (Server Script "GEMS start sheet sync + clean-up (IST :26)", cron) via
+# workflow_dispatch: GitHub's own schedule runs up to hours late, so there is no schedule here.
+# The scripts hold parent data rules and are NOT kept in this public repo: they are downloaded from the CRM (private files),
+# checked against pinned md5s, and run. The log shows only counts and CRM lead IDs, never names or phones.
+# Shares the sheet-sync concurrency group so it never overlaps the :56 run. Needs secret CRM_TOKEN ("key:secret").
+name: Sheet to CRM sync + clean-up (:26)
+on:
+  workflow_dispatch:
+concurrency: {group: sheet-sync, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run sync + clean-up
+        env:
+          FRAPPE_TOKEN: ${{ secrets.CRM_TOKEN }}
+          SYNC_MD5: 958494cab5ee9fde5380b5070921a3f4
+          CLEANUP_MD5: a1e0b5007d429f6d209a0078dacd5cdb
+        run: |
+          set -euo pipefail
+          tok="$(printf '%s' "$FRAPPE_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(token[[:space:]]+)?//; s/[[:space:]]+$//')"
+          export FRAPPE_TOKEN="$tok"
+          for f in gems_sync_v4_safetynet.py dup_cleanup.py; do
+            if ! curl -sfS -H "Authorization: token $tok" -o "/tmp/$f" "https://gemseducation.m.frappe.cloud/private/files/$f"; then
+              code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: token $tok" \
+                https://gemseducation.m.frappe.cloud/api/method/frappe.auth.get_logged_user)
+              echo "Could not download $f; CRM login check returned HTTP $code"; exit 1
+            fi
+          done
+          printf '%s  /tmp/gems_sync_v4_safetynet.py\n%s  /tmp/dup_cleanup.py\n' "$SYNC_MD5" "$CLEANUP_MD5" | md5sum -c --quiet
+          cd /tmp
+          set +e
+          python3 -I /tmp/gems_sync_v4_safetynet.py create > /tmp/out.txt 2>&1
+          rc=$?
+          python3 -I /tmp/dup_cleanup.py apply 2 > /tmp/clean.txt 2>&1
+          rc2=$?
+          set -e
+          echo "== Sync"
+          grep -E '^NEW \(' /tmp/out.txt || true
+          grep -oE '^CREATED CRM-LEAD-[0-9-]+' /tmp/out.txt || true
+          fails=$(grep -cE '^(FAIL|NOTE FAIL) ' /tmp/out.txt || true)
+          echo "Failures: $fails"
+          echo "== Repeat clean-up"
+          # IDs only: lines look like "DUPLICATE: CRM-LEAD-x (names...) vs older CRM-LEAD-y (...)"
+          sed -nE 's/^(DUPLICATE|SIBLING -> same counsellor|REPORT [a-z ]+):.*(CRM-LEAD-[0-9-]+) \(.* vs older (CRM-LEAD-[0-9-]+) .*/\1: \2 vs older \3/p' /tmp/clean.txt || true
+          grep -E '^checked [0-9]+ new leads' /tmp/clean.txt | sed -E 's/ since .*//' || true
+          bad=0
+          if [ "$rc" -ne 0 ]; then echo "Sync exited $rc:"; tail -3 /tmp/out.txt | grep -oE '^(ERROR|[A-Za-z.]*Error)[^|]{0,120}' || true; bad=1; fi
+          if [ "$rc2" -ne 0 ]; then echo "Clean-up exited $rc2:"; tail -3 /tmp/clean.txt | grep -oE '^[A-Za-z.]*Error[^|]{0,120}' || true; bad=1; fi
+          if [ "$fails" -ne 0 ] || [ "$bad" -ne 0 ]; then exit 1; fi
