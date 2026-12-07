@@ -370,7 +370,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     clear() { try { localStorage.removeItem(SESSION); } catch (e) {} },
   };
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const toB64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u)));
+  const toB64 = (u) => { const a = new Uint8Array(u); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };   // in chunks: a big file (logins.json) overflowed the call stack
   const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   const uidOf = async (name) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gems-productivity:" + name.trim().toLowerCase()))).slice(0, 32);
   const users = async () => (await fetch("users.json", { cache: "no-store" })).json();
