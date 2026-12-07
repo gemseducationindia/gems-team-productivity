@@ -123,6 +123,12 @@ if SEND:
     to = os.environ.get("TT_TO", "")
     if not to: sys.exit("TT_TO is not set")
     subject = f"Central Admissions Team: Daily Summary, {DAY.day} {DAY.strftime('%b %Y')}"
+    # Test send (workflow input test_to): only to that address, no CC, subject marked TEST so the real day's
+    # once-a-day check (by subject) is never blocked by a test.
+    TEST_TO = os.environ.get("TEST_TO", "").strip()
+    if TEST_TO:
+        to, subject = TEST_TO, "[TEST] " + subject
+        os.environ["TT_CC"] = os.environ["TT_CC_EXTRA"] = ""
     # send once a day at most: skip if today's email already exists in the CRM (another run or a manual send)
     if not FORCE and get("Communication", ["name"], [["subject", "=", subject], ["sent_or_received", "=", "Sent"]]):
         print("already sent today, skipping:", subject); sys.exit(0)

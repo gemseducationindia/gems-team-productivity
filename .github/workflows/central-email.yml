@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       date: {description: "Day to report (YYYY-MM-DD); empty = today IST", required: false, default: ""}
+      test_to: {description: "Test only: send just to this address (no CC, subject [TEST]); empty = normal send", required: false, default: ""}
   schedule:
     - cron: "0 14 * * 1-6"    # 19:30 IST
     - cron: "30 14 * * 1-6"   # 20:00 IST
@@ -27,9 +28,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: python central_email.py $REPORT_DATE --send
+      - run: python central_email.py $REPORT_DATE --send ${TEST_TO:+--force}
         env:
           REPORT_DATE: ${{ inputs.date }}
+          TEST_TO: ${{ inputs.test_to }}
           CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
           TT_TO: ${{ secrets.TT_TO }}
           TT_CC: ${{ secrets.TT_CC }}
