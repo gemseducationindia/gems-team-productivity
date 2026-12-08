@@ -1,0 +1,26 @@
+# Reports Hub usage: a login's sign-ins, report opens and Pulse questions, sent by the hub in small batches. The events arrive
+# sealed to the Ask GEMS service key and are saved sealed to the admins (usage/<month>.json on ask-answers), so this public run
+# log never shows them. Admins read them on the Reports Hub (Admin → Usage). See ask/usage.mjs.
+name: Reports Hub usage
+on:
+  workflow_dispatch:
+    inputs:
+      u: {description: "Login id", required: true}
+      e: {description: "Sealed events", required: true}
+permissions: {contents: write}
+concurrency: {group: hub-usage, cancel-in-progress: false}
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: "ask\nlogins.json", sparse-checkout-cone-mode: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: node ask/usage.mjs
+        env:
+          ASK_U: ${{ inputs.u }}
+          ASK_E: ${{ inputs.e }}
+          ASK_SERVICE_KEY: ${{ secrets.ASK_SERVICE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
