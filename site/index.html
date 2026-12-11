@@ -983,6 +983,20 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     for (const [u, e] of Object.entries(U.logins)) {
       try { const m = await openMeta(e.meta); if (m) { U.names[u] = m.name; if (m.pk) U.keys[u] = m.pk; if (m.pw) U.pw[u] = m.pw; } } catch (err) {}
     }
+    await fillAskTokens();
+  }
+  // school logins added outside the Users tab (logins.py) have no Ask GEMS token: an admin opening the Users tab seals it for them
+  async function fillAskTokens() {
+    if (!GH || !ASKTOK) return;
+    const need = Object.keys(U.logins).filter((u) => !U.logins[u].ask && Array.isArray(U.logins[u].campuses) && U.logins[u].pub);
+    if (!need.length) return;
+    try {
+      const added = {};
+      await saveLogins(async (L) => {
+        for (const u of need) if (L[u] && !L[u].ask && Array.isArray(L[u].campuses) && L[u].pub) added[u] = L[u].ask = await wrapFor(L[u].pub, enc(ASKTOK));
+      }, `Users tab: switch on GEMS Pulse for ${need.length} login(s)`);
+      await patchPublished((idx) => { for (const [u, a] of Object.entries(added)) if (idx[u]) idx[u].ask = a; });
+    } catch (err) {}
   }
   const access = (e) => e.manager ? "Central desk tab + Central Team Manager (agents on/off)" : e.campuses === "all" ? "Everything (all tabs, all campuses)" : e.campuses === "central" ? "Central desk tab, whole desk"
     : e.campuses === "counsellor" ? "One central counsellor's own numbers" : e.campuses.map((c) => short(c)).join(", ") + (e.business ? " · School teams + Business" : " · School teams");
