@@ -174,8 +174,8 @@ for key, team in TEAMS.items():
                    f'<p style="margin:14px 0 6px"><b>{title}Progress this month (1 {DAY.strftime("%b")} to {DAY.day} {DAY.strftime("%b")})</b></p>{table(month_cols, rows, colour)}')
     colour = next((v for k, v in BRAND.items() if team["campuses"][0].startswith(k)), "#1b2a5c")
     dtext = f"{DAY.day} {DAY.strftime('%B %Y')}"
-    window = f"from <b>{t12(T['first'])}</b> to <b>{t12(T['last'])}</b>" if T["first"] else "with no calls logged"
-    summary = (f"The team was on calls {window}, handling <b>{T['dials']} calls</b> (<b>{T['in']}</b> incoming, <b>{T['out']}</b> outbound) "
+    window = f"The team was on calls from <b>{t12(T['first'])}</b> to <b>{t12(T['last'])}</b>, handling" if T["first"] else "The team logged no calls, handling"
+    summary = (f"{window} <b>{T['dials']} calls</b> (<b>{T['in']}</b> incoming, <b>{T['out']}</b> outbound) "
                f"across <b>{len(T['nums'])} unique leads</b>: <b>{T['conn']}</b> connected and <b>{T['dials'] - T['conn']}</b> not connected, "
                f"with <b>{hm(T['tt'])}</b> of talk time. <b>{T['fd']}</b> follow-up{'s were' if T['fd'] != 1 else ' was'} completed and "
                f"<b>{T['fp']}</b> {'are' if T['fp'] != 1 else 'is'} pending. <b>{T['vb']}</b> visit{'s were' if T['vb'] != 1 else ' was'} booked and "
