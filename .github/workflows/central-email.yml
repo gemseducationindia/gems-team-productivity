@@ -35,3 +35,5 @@ jobs:
           TT_CC: ${{ secrets.TT_CC }}
           # extra CC added without editing the secret (Jay, 4 Dec: Arunachalam)
           TT_CC_EXTRA: arunachalam@gemsedu.in
+          # taken off the CC without editing the secret (Jay, 15 Dec: himself)
+          TT_CC_EXCLUDE: jay.vora@gemsedu.in
