@@ -18,19 +18,20 @@ jobs:
       - name: Run sync + clean-up
         env:
           FRAPPE_TOKEN: ${{ secrets.CRM_TOKEN }}
-          SYNC_MD5: 958494cab5ee9fde5380b5070921a3f4
+          SYNC_MD5: 71bd2dbe1342cb2ec022c97412ea782c  # gems_sync_v4_safetynet_v9.py, 17 Dec 2026
           CLEANUP_MD5: a1e0b5007d429f6d209a0078dacd5cdb
         run: |
           set -euo pipefail
           tok="$(printf '%s' "$FRAPPE_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(token[[:space:]]+)?//; s/[[:space:]]+$//')"
           export FRAPPE_TOKEN="$tok"
-          for f in gems_sync_v4_safetynet.py dup_cleanup.py; do
+          for f in gems_sync_v4_safetynet_v9.py dup_cleanup.py; do
             if ! curl -sfS -H "Authorization: token $tok" -o "/tmp/$f" "https://gemseducation.m.frappe.cloud/private/files/$f"; then
               code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: token $tok" \
                 https://gemseducation.m.frappe.cloud/api/method/frappe.auth.get_logged_user)
               echo "Could not download $f; CRM login check returned HTTP $code"; exit 1
             fi
           done
+          mv /tmp/gems_sync_v4_safetynet_v9.py /tmp/gems_sync_v4_safetynet.py
           printf '%s  /tmp/gems_sync_v4_safetynet.py\n%s  /tmp/dup_cleanup.py\n' "$SYNC_MD5" "$CLEANUP_MD5" | md5sum -c --quiet
           cd /tmp
           set +e
