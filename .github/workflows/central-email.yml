@@ -37,3 +37,5 @@ jobs:
           TT_CC_EXTRA: arunachalam@gemsedu.in
           # taken off the CC without editing the secret (Jay, 15 Dec: himself)
           TT_CC_EXCLUDE: jay.vora@gemsedu.in
+          # taken off To and CC without editing the secrets (Jay, 17 Dec)
+          TT_EXCLUDE: komal.pahuja@gemsedu.in,ritu.sharma@gemsedu.in,minakshi.sharma@gemsedu.in

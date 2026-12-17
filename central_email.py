@@ -130,7 +130,11 @@ if SEND:
     # was lost this way), but never drops To addresses. So any such CC address is moved to To.
     # TT_CC_EXTRA (set in the workflow file) adds CC addresses without changing the TT_CC secret
     # TT_CC_EXCLUDE (workflow file) takes addresses off without editing the secret (Jay, 15 Dec 2026: himself)
-    skip = {e.strip().lower() for e in (to + "," + os.environ.get("TT_CC_EXCLUDE", "")).split(",") if e.strip()}
+    # TT_EXCLUDE (workflow file) takes addresses off To as well (Jay, 17 Dec 2026: Komal, Ritu, Minakshi)
+    drop = {e.strip().lower() for e in (os.environ.get("TT_CC_EXCLUDE", "") + "," + os.environ.get("TT_EXCLUDE", "")).split(",") if e.strip()}
+    to = ",".join(e.strip() for e in to.split(",") if e.strip() and e.strip().lower() not in drop)
+    if not to: sys.exit("TT_TO is empty after exclusions")
+    skip = drop | {e.strip().lower() for e in to.split(",") if e.strip()}
     cc = list(dict.fromkeys(e.strip() for e in (os.environ.get("TT_CC", "") + "," + os.environ.get("TT_CC_EXTRA", "")).split(",")
                             if e.strip() and e.strip().lower() not in skip))
     muted = {u["email"] for u in get("User", ["email"], [["email", "in", cc], ["thread_notify", "=", 0]])} if cc else set()
