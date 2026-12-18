@@ -24,7 +24,7 @@ each school manager's login sees only the School tab for their campuses: https:/
 visited → admission; numpy logistic regression, hold-out AUC shown on the page), scores every open lead, and forecasts
 admissions per campus to the season end against `targets.json`. `publish.py` encrypts it for admin logins only
 (`predict/<file>`); the page is https://gemseducationindia.github.io/gems-team-productivity/predict/ and uses the dashboard's
-sign-in. A failed model run never blocks the dashboard refresh. Rules are at the top of `predict.py`.
+sign-in. It is linked from nowhere (no dashboard or Reports Hub link, Jay 18 Dec): open it by URL. A failed model run never blocks the dashboard refresh. Rules are at the top of `predict.py`.
 
 ## Add a school manager
 
