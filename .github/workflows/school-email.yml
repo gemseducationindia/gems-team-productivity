@@ -2,7 +2,7 @@
 # Started at 7:35 pm IST by the CRM scheduler (Server Script "GEMS start school emails (7:35 pm)", workflow_dispatch; GitHub's
 # own schedules ran 1-9 h late in Nov-Dec). The schedule below adds backups at 8:05, 8:35 and 9:05 pm IST in case that start is
 # missed. school_email.py sends each team's email at most once a day (skips if the day's email for that team already went out),
-# only Mon-Sat 7-10 pm IST, never on Sundays and never for an all-zero team day, so the extra starts never send twice.
+# only Mon-Sat 7-10 pm IST, never on Sundays, so the extra starts never send twice.
 # Teams and recipients live in the private CRM file /private/files/school_email_teams.json (not in this public repo).
 # Needs secret CRM_TOKEN ("key:secret").
 name: School team emails

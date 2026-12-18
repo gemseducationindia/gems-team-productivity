@@ -4,7 +4,7 @@ productivity dashboard (build.py) and the central desk email (central_email.py).
 Usage: python3 school_email.py [YYYY-MM-DD] [--send] [--force] [--team KEY] [--test-to EMAIL]
   date defaults to today IST; without --send it only writes school-<team>.html files.
   --send       sends each team's email once a day (skips a team whose email for that day was already sent).
-  --force      sends even outside the window / when already sent / on an all-zero day.
+  --force      sends even outside the window / when already sent.
   --team KEY   only that team (key from the teams file).
   --test-to X  sends every team's email to X only, no CC, subject starts "TEST - " (never trips the once-a-day guard).
 
@@ -19,7 +19,7 @@ principals are left out):
 - Visits booked / done: the dashboard's school visit rules (build.py), for that day.
 - Enrolments: Business tab new-admission rule (blocking fee paid or enrolled), per deal owner for the day; the school's
   tiles also show the month so far and the whole season so far.
-Only sends Mon-Sat 7-10 pm IST, never on Sundays, never an all-zero team day (unless --force).
+Only sends Mon-Sat 7-10 pm IST, never on Sundays (unless --force). All-zero days are sent too (Jay, 18 Dec).
 Sent Mon-Sat by .github/workflows/school-email.yml, started at 7:35 pm IST by the CRM scheduler.
 """
 import json, os, subprocess, sys, tempfile, urllib.parse, urllib.request
@@ -186,8 +186,6 @@ Enrolments = blocking fee paid or enrolled; "so far" counts the whole admissions
     open(out, "w").write(html); print("wrote", out, "for", D, f"({nmem} counsellors, {T['dials']} calls)")
 
     if not SEND: continue
-    if not FORCE and T["dials"] == 0 and not T["vb"] and not T["vd"] and not T["en"]:
-        print(f"::warning::{key}: no calls, visits or enrolments for {D}, not sending an all-zero email"); continue
     subject = f"{team['label']} Admissions: Daily Update, {DAY.day} {DAY.strftime('%b %Y')}"
     if TEST_TO: to, cc, subject = [TEST_TO], [], "TEST - " + subject
     else: to, cc = list(team["to"]), [e for e in team.get("cc", []) if e.lower() not in {t.lower() for t in team["to"]}]
