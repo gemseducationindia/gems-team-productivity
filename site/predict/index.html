@@ -188,10 +188,11 @@ details li { margin: 4px 0; }
   const STAGE = { book: "Enquiry → visit booked", show: "Visit booked → family turns up", admit: "Visit done → admission" };
 
   function boot(P) {
+    if (P.denied) { location.replace("../"); return; }   // not an admin: straight back to the dashboard, nothing shown (Jay, 18 Dec)
     $("#gate").hidden = true; $("#app").hidden = false;
     $("#whoName").textContent = P.user || "";
     const page = $("#page"); page.replaceChildren();
-    if (P.denied) { page.append(h("h1", { class: "title", text: "No access yet" }), h("p", { class: "sub", text: "The predictive model is open to the Admin login only." })); return; }
+
     const G = P.group, F = P.funnel.group, Q = P.quality;
     page.append(
       h("h1", { class: "title", text: "Predictive admissions model, 2027-28" }),
