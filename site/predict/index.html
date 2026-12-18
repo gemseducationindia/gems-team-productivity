@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Predictive admissions model · GEMS</title>
+<link rel="icon" href="../favicon.png">
+<style>
+/* Same look as the Productivity & Business Dashboard: flat, white cards, thin borders, GEMS navy, cyan highlights. */
+:root {
+  --navy: #041E42; --cyan: #00A3E0; --cyan-ink: #0077A8; --tint: #E8F6FC; --tint-2: #BFE6F6;
+  --bg: #FFFFFF; --soft: #F5F5F7; --line: #E5E5EA; --line-2: #D2D2D7;
+  --ink: #1D1D1F; --ink-2: #424245; --muted: #6E6E73; --faint: #A1A1A6;
+  --good: #1F7A4D; --bad: #C4302B; --warm: #D9822B; --radius: 14px; color-scheme: light;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 14px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+button, select { font: inherit; color: inherit; }
+a { color: var(--cyan-ink); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 900px) { .wrap { padding: 0 32px; } }
+#gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.signin { width: 100%; max-width: 360px; display: grid; gap: 18px; text-align: center; }
+.signin h1 { font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; margin: 0; }
+.signin p { margin: -6px 0 0; color: var(--muted); }
+.fields { display: grid; border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; text-align: left; }
+.fields input { font: inherit; font-size: 16px; border: 0; padding: 13px 14px; outline: none; }
+.fields input + input { border-top: 1px solid var(--line); }
+.btn { border: 0; background: var(--navy); color: #fff; border-radius: 980px; padding: 11px 20px; font-size: 15px; font-weight: 500; cursor: pointer; }
+.err { color: var(--bad); font-size: 13px; min-height: 1.2em; margin: 0; }
+.logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: var(--navy); white-space: nowrap; justify-self: center; }
+.logo img { width: 28px; height: 28px; }
+.top { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.92); border-bottom: 1px solid var(--line); }
+.nav { height: 52px; display: flex; align-items: center; gap: 14px; }
+.nav .who { margin-left: auto; font-size: 13px; color: var(--muted); display: flex; gap: 14px; align-items: center; white-space: nowrap; }
+.linkbtn { border: 0; background: none; color: var(--cyan-ink); cursor: pointer; font-size: 13px; padding: 0; }
+h1.title { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 26px 0 2px; }
+.sub { color: var(--muted); margin: 0 0 18px; }
+h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; margin: 34px 0 4px; }
+h2 + .sub { margin-bottom: 12px; }
+.card { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 16px 18px; }
+.grid { display: grid; gap: 12px; }
+@media (min-width: 900px) { .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: 1fr 1fr; } .g4 { grid-template-columns: repeat(4, 1fr); } .g5 { grid-template-columns: repeat(5, 1fr); } }
+.k .l { font-size: 12px; color: var(--muted); }
+.k .v { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.k .s { font-size: 12px; color: var(--muted); }
+.hero { display: grid; gap: 14px; }
+@media (min-width: 900px) { .hero { grid-template-columns: 1.1fr 1.9fr; align-items: center; } }
+.hero .big { font-size: 54px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--navy); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 980px; background: var(--soft); color: var(--ink-2); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.c-now { background: var(--navy); } .c-pipe { background: var(--cyan); } .c-fut { background: var(--tint-2); }
+.stack { display: flex; height: 22px; gap: 2px; border-radius: 4px; overflow: hidden; background: var(--soft); position: relative; }
+.stack span { display: block; height: 100%; }
+.track { position: relative; }
+.tmark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--bad); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.tot td { font-weight: 600; background: var(--soft); }
+.scroll { overflow-x: auto; }
+.bad { color: var(--bad); } .good { color: var(--good); } .muted { color: var(--muted); }
+.lift { display: grid; grid-template-columns: minmax(130px, 1.3fr) 2fr 52px; gap: 8px; align-items: center; font-size: 13px; padding: 4px 0; }
+.lift .bar { position: relative; height: 12px; }
+.lift .bar .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+.lift .bar .f { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.lift .bar .up { background: var(--navy); } .lift .bar .dn { background: var(--warm); }
+.lift .x { text-align: right; font-variant-numeric: tabular-nums; }
+.grp { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); margin: 10px 0 2px; }
+ul.read { margin: 0; padding-left: 18px; } ul.read li { margin: 5px 0; }
+.funnel { display: grid; gap: 6px; }
+.fstep { display: grid; grid-template-columns: 130px 1fr 70px; gap: 10px; align-items: center; }
+.fstep .b { height: 26px; background: var(--navy); border-radius: 4px; }
+.fconv { font-size: 12px; color: var(--muted); padding-left: 140px; }
+.seg { display: inline-flex; padding: 3px; background: var(--soft); border-radius: 980px; gap: 2px; }
+.seg button { border: 0; background: transparent; height: 26px; padding: 0 11px; border-radius: 980px; font-size: 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 1px var(--line-2); font-weight: 500; }
+select { border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 8px; background: #fff; font-size: 13px; }
+details { margin: 30px 0 50px; color: var(--ink-2); }
+details summary { cursor: pointer; font-weight: 500; }
+details li { margin: 4px 0; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 980px; background: var(--soft); }
+.p-hi { background: var(--tint); color: var(--cyan-ink); } .p-lo { background: #FBEAEA; color: var(--bad); }
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <form class="signin" id="signin">
+    <span class="logo"><img src="../logo.png" alt="GEMS">GEMS Education</span>
+    <h1>Predictive admissions model</h1>
+    <p>Sign in with your dashboard login.</p>
+    <div class="fields">
+      <input id="user" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <input id="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+    </div>
+    <button class="btn" id="go" type="submit">Sign in</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div class="top"><div class="wrap"><nav class="nav">
+    <span class="logo"><img src="../logo.png" alt="GEMS">Predictive model</span>
+    <div class="who"><a href="../">← Productivity &amp; Business</a><span id="whoName"></span><button class="linkbtn" id="signout">Sign out</button></div>
+  </nav></div></div>
+  <main class="wrap" id="page"></main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k === "style") e.style.cssText = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+    return e;
+  }
+
+  // ---------- sign in: the dashboard's own session (same site), so a signed-in dashboard user lands here signed in ----------
+  const SESSION = "gems-productivity-session";
+  const store = { get() { try { return JSON.parse(localStorage.getItem(SESSION)); } catch (e) { return null; } },
+                  set(v) { try { localStorage.setItem(SESSION, JSON.stringify(v)); } catch (e) {} } };
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const toB64 = (u) => { const a = new Uint8Array(u); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const uidOf = async (n) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gems-productivity:" + n.trim().toLowerCase()))).slice(0, 32);
+  const users = async () => (await fetch("../users.json", { cache: "no-store" })).json();
+  async function derive(entry, pass) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]);
+    return crypto.subtle.deriveBits({ name: "PBKDF2", salt: b64(entry.salt), iterations: entry.iter, hash: "SHA-256" }, base, 256);
+  }
+  async function unlock(entry, raw) {
+    const kek = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const kb = b64(entry.key);
+    const inner = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: kb.slice(0, 12) }, kek, kb.slice(12))));
+    if (!entry.predict) return { denied: true, user: inner.name };
+    const pk = await crypto.subtle.importKey("pkcs8", b64(inner.pk), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["decrypt"]);
+    const b = new Uint8Array(await (await fetch(entry.file + "?t=" + Date.now(), { cache: "no-store" })).arrayBuffer());
+    const k = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b.slice(0, 256)), "AES-GCM", false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(256, 268) }, k, b.slice(268));
+    const data = JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    data.user = inner.name;
+    return data;
+  }
+  const gate = () => { $("#gate").hidden = false; $("#app").hidden = true; $("#user").focus(); };
+  $("#signin").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("#err").textContent = ""; $("#go").disabled = true;
+    try {
+      const u = await uidOf($("#user").value), entry = (await users())[u];
+      if (!entry) throw 0;
+      const raw = await derive(entry, $("#pass").value);
+      const d = await unlock(entry, raw);
+      store.set({ u, k: toB64(raw) }); $("#pass").value = ""; boot(d);
+    } catch (err) { $("#err").textContent = "That username and password didn't match."; }
+    finally { $("#go").disabled = false; }
+  });
+  $("#signout").onclick = () => { try { localStorage.removeItem(SESSION); } catch (e) {} location.reload(); };
+  (async () => {
+    const s = store.get();
+    if (s && s.u && s.k) try { const entry = (await users())[s.u]; if (entry) return boot(await unlock(entry, b64(s.k))); } catch (e) {}
+    gate();
+  })();
+
+  // ---------- helpers ----------
+  const int = (n) => Math.round(n).toLocaleString("en-IN");
+  const one = (n) => (Math.round(n * 10) / 10).toLocaleString("en-IN");
+  const pc = (a, b) => (b ? Math.round(100 * a / b) + "%" : "–");
+  const pc1 = (x) => Math.round(100 * x) + "%";
+  const cr = (r) => r >= 1e7 ? "₹" + (r / 1e7).toFixed(2) + " cr" : "₹" + (r / 1e5).toFixed(1) + " L";
+  const dt = (s) => new Date(s.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const dday = (s) => new Date(s + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const NAMES = { campus: "Campus", channel: "Lead channel", grade: "Grade", speed: "Speed of first dial", connect: "First connect",
+    dials: "Dials in week 1", talk: "Talk time in week 1", arrival: "When the enquiry came in", sibling: "Sibling", repeat: "Repeat enquiry",
+    lead_time: "Days between booking and visit", vday: "Visit day", remind: "Reminder call before visit", outcome: "Visit outcome noted", follow: "Follow-up after visit" };
+  const STAGE = { book: "Enquiry → visit booked", show: "Visit booked → family turns up", admit: "Visit done → admission" };
+
+  function boot(P) {
+    $("#gate").hidden = true; $("#app").hidden = false;
+    $("#whoName").textContent = P.user || "";
+    const page = $("#page"); page.replaceChildren();
+    if (P.denied) { page.append(h("h1", { class: "title", text: "No access yet" }), h("p", { class: "sub", text: "The predictive model is open to Corporate and admin logins only." })); return; }
+    const G = P.group, F = P.funnel.group, Q = P.quality;
+    page.append(
+      h("h1", { class: "title", text: "Predictive admissions model, 2027-28" }),
+      h("p", { class: "sub" }, `Live CRM, retrained on every refresh · updated ${dt(P.generated.replace("T", " "))} · forecast to ${dday(P.season_end)}`));
+
+    // ---------- hero: the forecast ----------
+    const max = Math.max(G.target, G.hi);
+    const seg = (v, c, t) => h("span", { class: c, style: `width:${100 * v / max}%`, title: t });
+    page.append(h("div", { class: "card hero" },
+      h("div", null,
+        h("div", { class: "muted", text: `Admissions we will reach by ${dday(P.season_end)} at today's pace` }),
+        h("div", { class: "big", text: int(G.total) }),
+        h("div", { class: "muted" }, `likely range ${int(G.lo)} to ${int(G.hi)} · target ${int(G.target)} · `, h("b", { class: "bad", text: pc(G.total, G.target) + " of target" })),
+        h("div", { class: "chips" }, ...["book", "show", "admit"].map((k) => h("span", { class: "chip", title: `${Q[k].rows} records, ${pc1(Q[k].rate)} positive`, text: `${STAGE[k]} model: accuracy ${Q[k].auc ? Math.round(Q[k].auc * 100) : "–"}/100` })))),
+      h("div", null,
+        h("div", { class: "legend" }, h("span", null, h("i", { class: "c-now" }), `Admitted so far ${int(G.now)}`), h("span", null, h("i", { class: "c-pipe" }), `From open leads +${int(G.pipe)}`),
+          h("span", null, h("i", { class: "c-fut" }), `From enquiries still to come +${int(G.future)}`), h("span", null, h("i", { style: "background:var(--bad);width:2px" }), "Target")),
+        h("div", { class: "track" }, h("div", { class: "stack" }, seg(G.now, "c-now", `Admitted ${int(G.now)}`), seg(G.pipe, "c-pipe", `Open leads ${one(G.pipe)}`), seg(G.future, "c-fut", `Future enquiries ${one(G.future)}`)),
+          h("div", { class: "tmark", style: `left:${100 * G.target / max}%`, title: `Target ${int(G.target)}` })),
+        h("p", { class: "muted", style: "margin:10px 0 0;font-size:12px" }, `Gap to target: ${int(G.target - G.total)} admissions. ${one(G.weeks_left)} weeks left. Average billing per admission ${cr(G.bill)}, so the forecast is worth about ${cr(G.total * G.bill)}.`))));
+
+    // ---------- model read-out ----------
+    page.append(h("h2", { text: "Model read-out" }), h("p", { class: "sub", text: "Written from this refresh's numbers." }), h("div", { class: "card" }, h("ul", { class: "read" }, ...readout(P).map((t) => h("li", null, t)))));
+
+    // ---------- per campus forecast ----------
+    page.append(h("h2", { text: "Forecast by campus" }), h("p", { class: "sub", text: "Bar = forecast, red line = target. Open leads are scored one by one from the stage they are at now." }));
+    const cmax = Math.max(...P.forecast.map((x) => Math.max(x.target || 0, x.hi)));
+    const ft = h("table", null, h("thead", null, h("tr", null, ...["Campus", "Admitted", "Open leads", "Future enquiries", "Forecast", "Range", "Target", "% of target", ""].map((t, i) => h("th", { class: i && i < 8 ? "n" : null, text: t })))),
+      h("tbody", null, ...P.forecast.map((x) => h("tr", null, h("td", { text: x.short }), h("td", { class: "n", text: int(x.now) }), h("td", { class: "n", text: "+" + one(x.pipe) }),
+        h("td", { class: "n", title: `${one(x.wk)} enquiries a week, ${(x.p_new * 100).toFixed(1)}% chance each`, text: "+" + one(x.future) }), h("td", { class: "n" }, h("b", { text: int(x.total) })),
+        h("td", { class: "n muted", text: `${x.lo}–${x.hi}` }), h("td", { class: "n", text: x.target ? int(x.target) : "–" }),
+        h("td", { class: "n " + (x.target && x.total / x.target < 0.5 ? "bad" : ""), text: x.target ? pc(x.total, x.target) : "–" }),
+        h("td", { style: "width:26%;min-width:160px" }, h("div", { class: "track" }, h("div", { class: "stack", style: "height:12px" },
+          h("span", { class: "c-now", style: `width:${100 * x.now / cmax}%` }), h("span", { class: "c-pipe", style: `width:${100 * x.pipe / cmax}%` }), h("span", { class: "c-fut", style: `width:${100 * x.future / cmax}%` })),
+          x.target ? h("div", { class: "tmark", style: `left:${100 * x.target / cmax}%` }) : null))))));
+    page.append(h("div", { class: "card scroll" }, ft));
+
+    // ---------- how things are ----------
+    page.append(h("h2", { text: "How things are: the funnel" }), h("p", { class: "sub", text: "Every lead since the season opened, same rules as the Business tab. Bulk imports are not enquiries; a visit they book still counts." }));
+    const steps = [["Enquiries", F.enq], ["Visits booked", F.booked], ["Visits attended", F.done], ["Applications", F.applied], ["Admissions", F.admitted]];
+    const fun = h("div", { class: "funnel" });
+    steps.forEach(([l, v], i) => {
+      if (i) fun.append(h("div", { class: "fconv", text: `${pc(v, steps[i - 1][1])} move on` }));
+      fun.append(h("div", { class: "fstep" }, h("span", { text: l }), h("div", null, h("div", { class: "b", style: `width:${Math.max(0.6, 100 * v / F.enq)}%` })), h("b", { class: "n", style: "text-align:right", text: int(v) })));
+    });
+    const V = F.v || {};
+    page.append(h("div", { class: "grid g2" }, h("div", { class: "card" }, fun),
+      h("div", { class: "card" },
+        h("div", { class: "grp", text: "Every GEMS Visit record" }),
+        h("table", null, h("tbody", null,
+          h("tr", null, h("td", { text: "Marked Done" }), h("td", { class: "n", text: int(V.Done || 0) })),
+          h("tr", null, h("td", { text: "Marked No Show" }), h("td", { class: "n", text: int(V["No Show"] || 0) })),
+          h("tr", null, h("td", { text: "Cancelled" }), h("td", { class: "n", text: int(V.Cancelled || 0) })),
+          h("tr", null, h("td", null, "Past bookings still ", h("b", { text: "Scheduled" }), " (never marked)"), h("td", { class: "n bad", text: int(F.stale) })),
+          h("tr", { class: "tot" }, h("td", { text: "Real bookings made ahead, with a known outcome: turned up" }), h("td", { class: "n", text: pc(F.attended, F.due) })))),
+        h("p", { class: "muted", style: "font-size:12px;margin:8px 0 0" }, `${int(F.stale)} visits are past their date and still say Scheduled, so nobody knows if the family came. Until they are marked, every show-up number (ours and the email's) is a guess.`))));
+
+    // email check
+    const E = P.email, EL = E.live;
+    const erow = (l, a, b, how) => h("tr", null, h("td", { text: l }), h("td", { class: "n", text: a }), h("td", { class: "n", text: b }), h("td", { class: "muted", text: how }));
+    page.append(h("h2", { text: "How the 18 Dec email's numbers were made" }), h("p", { class: "sub", text: "Each figure re-built from the live CRM. Small gaps are leads that moved since the email was written." }),
+      h("div", { class: "card scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Email line" }), h("th", { class: "n", text: "Email" }), h("th", { class: "n", text: "Live now" }), h("th", { text: "How it is counted, and the catch" }))),
+        h("tbody", null,
+          erow("Enquiries", int(E.enq), int(EL.enq), "Leads with a campus, no duplicates or tests, bulk imports (Physical form) left out. The email figure seems to include a few hundred bulk or older leads."),
+          erow("Visits booked", int(E.booked), int(EL.booked), "Lead had a visit attempt, a visit date, status Visit Scheduled / Done, or was converted. Includes bulk-import leads who booked."),
+          erow("Visits attended", int(E.done), int(EL.done), "Lead has a visit done date, status Visit Done, or was converted. Walk-ins count as booked and attended on the same day."),
+          erow("Applications", int(E.applied), int(EL.applied), "Applications submitted or further, including the ones already admitted."),
+          erow("Enrolled", int(E.admitted), int(EL.admitted), "Applications at Blocking Fee Paid or Enrolled. The Business tab counts every such deal (" + int(G.now) + "); a few have no linked lead."),
+          erow("45% of booked visits happen", "45%", pc1(EL.att), `Attended ÷ booked leads. Only ${pc1(EL.due_att)} of real bookings made ahead turn up with a known outcome; walk-ins (booked and attended at once) lift the 45%.`),
+          erow("Gurugram 95%, Indirapuram 73%, Coimbatore 41%", "", campusAtt(P), "Visits marked Done ÷ (Done + No Show). A campus that never marks No Show looks perfect: Gurugram's past visits are mostly still Scheduled, not attended."),
+          erow("75% attendance = +548 families, +127 admissions, ₹2.8 cr", "548 / 127", `${int(EL.naive_extra)} / ${int(EL.naive_adm)}`, `75% × booked − attended, × 28% × 83%, × ₹2.2 L. This assumes no-shows convert like families who came, and that past bookings can still be rescued. The model's re-booking estimate below is about ${rebook(P)} admissions.`)))),
+      h("p", { class: "muted", style: "font-size:12px" }, "Marketing spend lines are not re-built here (they come from the Meta and Google APIs on the marketing audit)."));
+
+    // ---------- what works vs what does not ----------
+    page.append(h("h2", { text: "What is working, and what is not" }), h("p", { class: "sub", text: "How much each factor changes the chance of moving to the next step, against the average family, with everything else held as it is. 1.5× = half as likely again. These are patterns the model found, not proof of cause." }));
+    const sel = h("div", { class: "seg" });
+    const body = h("div", { class: "grid g3" });
+    const showDrivers = (mode) => {
+      sel.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === mode)));
+      body.replaceChildren(...["book", "show", "admit"].map((k) => h("div", { class: "card" }, h("b", { text: STAGE[k] }), h("div", { class: "muted", style: "font-size:12px", text: `base rate ${pc1(Q[k].rate)} · ${int(Q[k].rows)} records` }),
+        ...Object.entries(P.drivers[k]).filter(([f]) => mode === "campus" ? f === "campus" : f !== "campus").map(([f, lv]) => [h("div", { class: "grp", text: NAMES[f] || f }),
+          ...lv.filter(([name, , n]) => n >= 15 && name !== "Other").sort((a, b) => b[1] - a[1]).map(([name, x, n]) => liftRow(name, x, n))]))));
+    };
+    for (const [m, l] of [["levers", "Levers"], ["campus", "Campuses"]]) sel.append(h("button", { "data-m": m, onclick: () => showDrivers(m), text: l }));
+    page.append(h("div", { style: "margin-bottom:10px" }, sel), body); showDrivers("levers");
+
+    // ---------- scenarios ----------
+    page.append(h("h2", { text: "What would move the number" }), h("p", { class: "sub", text: "Each change run through the model on the families it can still reach. Extra admissions by the season end, with no extra media spend." }),
+      h("div", { class: "grid g4" }, ...P.scenarios.slice().sort((a, b) => b.add - a.add).map((s) => h("div", { class: "card k" }, h("div", { class: "v good", text: "+" + one(s.add) }), h("div", { class: "s", text: `admissions · about ${cr(s.rev)}` }), h("p", { style: "margin:8px 0 0", text: s.title }), h("div", { class: "s", text: `${int(s.n)} families` })))));
+
+    // ---------- trend ----------
+    page.append(h("h2", { text: "Week by week" }), h("p", { class: "sub", text: "Enquiries grouped by the week they came in, and how far each week's families have got so far. Recent weeks have had less time." }), h("div", { class: "card scroll" }, trend(P.trend)));
+
+    // ---------- action lists ----------
+    const camps = [...new Set(P.actions.map((a) => a.campus))].sort();
+    const pickA = h("select", null, h("option", { value: "", text: "All campuses" }), ...camps.map((c) => h("option", { value: c, text: c })));
+    const stages = ["Application", "Visited", "Visit booked", "Visit missed", "Enquiry"].filter((s) => P.actions.some((a) => a.stage === s));
+    const pickS = h("select", { style: "margin-left:8px" }, h("option", { value: "", text: "All stages" }), ...stages.map((c) => h("option", { value: c, text: c })));
+    const tA = h("div", { class: "scroll" });
+    const drawA = () => {
+      const rows = P.actions.filter((a) => (!pickA.value || a.campus === pickA.value) && (!pickS.value || a.stage === pickS.value)).slice(0, 60);
+      tA.replaceChildren(h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Stage", "Channel", "Days old", "Chance of admission", "Next step"].map((t, i) => h("th", { class: i === 4 || i === 5 ? "n" : null, text: t })))),
+        h("tbody", null, ...rows.map((a) => h("tr", null, h("td", null, h("a", { href: a.url, target: "_blank", rel: "noopener", text: a.id })), h("td", { text: a.campus }), h("td", { text: a.stage }), h("td", { text: a.ch }),
+          h("td", { class: "n", text: a.age }), h("td", { class: "n" }, h("span", { class: "pill " + (a.p >= 0.4 ? "p-hi" : ""), text: pc1(a.p) })), h("td", { text: a.act }))))));
+    };
+    pickA.onchange = drawA; pickS.onchange = drawA; drawA();
+    page.append(h("h2", { text: "Who to work first" }), h("p", { class: "sub", text: "Open leads with the highest chance of becoming an admission, with the step most likely to move them. Opens the lead in the CRM." }),
+      h("div", { class: "card" }, h("div", { style: "margin-bottom:8px" }, pickA, pickS), tA));
+    if (P.risk.length) page.append(h("h2", { text: "Visits in the next 7 days most at risk of a no-show" }), h("p", { class: "sub", text: "Call these families before the visit. A connected reminder call is linked with more families turning up." }),
+      h("div", { class: "card scroll" }, h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Visit", "Channel", "Chance they turn up"].map((t, i) => h("th", { class: i === 4 ? "n" : null, text: t })))),
+        h("tbody", null, ...P.risk.slice(0, 30).map((r) => h("tr", null, h("td", null, h("a", { href: r.url, target: "_blank", rel: "noopener", text: r.id })), h("td", { text: r.campus }), h("td", { text: r.when }), h("td", { text: r.ch }),
+          h("td", { class: "n" }, h("span", { class: "pill " + (r.show < 0.3 ? "p-lo" : ""), text: pc1(r.show) }))))))));
+
+    // ---------- method ----------
+    page.append(h("details", null, h("summary", { text: "How the model works" }), h("ul", null,
+      h("li", { text: "Three models, retrained from scratch on every dashboard refresh from the live CRM and Exotel call logs: enquiry → visit booked within 30 days, booked visit → family turns up, visit done → admission (Blocking Fee Paid or Enrolled)." }),
+      h("li", { text: `Each model is a logistic regression checked on a 25% hold-out it never saw. Accuracy is the AUC × 100: 50 = coin toss, 100 = perfect. Booking ${Math.round(Q.book.auc * 100)}, show-up ${Math.round(Q.show.auc * 100)}, admission ${Math.round(Q.admit.auc * 100)}.` }),
+      h("li", { text: "Call behaviour comes from Exotel logs matched on the parent's number: time to first dial, connected within 3 days, dials and talk time in the first week, a connected call in the 48 hours before a visit, a connected call within 3 days after a visit." }),
+      h("li", { text: "Walk-ins are left out of the booking model, and visits entered on the day or after it are left out of the show-up model (they are not bookings). Past visits still marked Scheduled are left out (outcome unknown). The desk field is not used: it changes when a lead is handed over, so it would give the answer away." }),
+      h("li", { text: `Forecast = admissions so far + every open lead's chance from the stage it is at + the last 4 weeks' enquiry rate × weeks left × the recent enquiries' average chance. Applications use the group rate (${pc1(P.app_rate)} admitted). Leads untouched for over 30 days lose most of their chance. The range is 10th-90th percentile of 4,000 simulations with ±20% on each campus's rates.` }),
+      h("li", { text: "Talk time and connects are partly a result of a family that already wants to visit, so the conversation scenario counts only half of the modelled effect." }))));
+  }
+
+  function liftRow(name, x, n) {
+    const w = Math.min(50, Math.abs(Math.log2(x)) * 25);
+    return h("div", { class: "lift", title: `${n} records` }, h("span", { text: name }),
+      h("div", { class: "bar" }, h("div", { class: "mid" }), h("div", { class: "f " + (x >= 1 ? "up" : "dn"), style: x >= 1 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%` })),
+      h("span", { class: "x " + (x >= 1.15 ? "good" : x <= 0.85 ? "bad" : "muted"), text: x.toFixed(2) + "×" }));
+  }
+
+  function campusAtt(P) {
+    const pick = ["GMS Gurugram", "GMS Indirapuram", "GMA Coimbatore"];
+    return pick.map((c) => { const v = (P.funnel.campus[c] || {}).v || {}; return pc(v.Done || 0, (v.Done || 0) + (v["No Show"] || 0)); }).join(", ");
+  }
+  const rebook = (P) => { const s = P.scenarios.find((x) => x.key === "rebook"); return s ? Math.round(s.add) : "–"; };
+
+  function trend(T) {
+    const max = Math.max(...T.map((r) => r[1]));
+    return h("table", null, h("thead", null, h("tr", null, ...["Week of", "Enquiries", "", "Booked a visit", "Visited", "Admitted"].map((t, i) => h("th", { class: i && i !== 2 ? "n" : null, text: t })))),
+      h("tbody", null, ...T.map(([w, n, b, d, a]) => h("tr", null, h("td", { text: new Date(w + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("td", { class: "n", text: int(n) }),
+        h("td", { style: "width:30%" }, h("div", { class: "stack", style: "height:10px;background:none" }, h("span", { class: "c-now", style: `width:${100 * n / max}%;border-radius:3px`, title: `${n} enquiries` }))),
+        h("td", { class: "n", text: `${int(b)} (${pc(b, n)})` }), h("td", { class: "n", text: `${int(d)} (${pc(d, n)})` }), h("td", { class: "n", text: `${int(a)} (${pc(a, n)})` })))));
+  }
+
+  // plain-English read-out from this refresh's numbers
+  function readout(P) {
+    const G = P.group, F = P.funnel.group, out = [];
+    out.push(`At today's pace the group reaches about ${int(G.total)} admissions by ${dday(P.season_end)} (range ${G.lo}-${G.hi}), ${pc(G.total, G.target)} of the ${int(G.target)} target. ${int(G.now)} are in, ${int(G.pipe)} more are likely from leads already in the CRM and ${int(G.future)} from enquiries still to come.`);
+    const fc = P.forecast.filter((x) => x.target);
+    const best = fc.slice().sort((a, b) => b.total / b.target - a.total / a.target)[0], worst = fc.slice().sort((a, b) => a.total / a.target - b.total / b.target).slice(0, 2);
+    out.push(`${best.short} is closest to target (${pc(best.total, best.target)}). ${worst.map((x) => `${x.short} (${pc(x.total, x.target)})`).join(" and ")} are furthest.`);
+    const lv = (k, f) => (P.drivers[k][f] || []).filter(([n, , c]) => c >= 25 && n !== "Other" && n !== "Not set");
+    const talk = lv("book", "talk").find(([n]) => n.startsWith("2+")), ch = lv("admit", "channel").sort((a, b) => b[1] - a[1]);
+    if (talk) out.push(`The strongest lever before the visit is a real conversation: families with 2+ minutes of talk in the first week book a visit ${talk[1].toFixed(1)}× as often as the average. The email notes median talk time is about 60 seconds.`);
+    const lt = lv("show", "lead_time").sort((a, b) => b[1] - a[1]);
+    if (lt.length) out.push(`Show-up falls the further ahead a visit is booked: ${lt.map(([n, x]) => `${n.toLowerCase()} ${x.toFixed(2)}×`).join(", ")}. Book visits for the next 1-2 days where possible.`);
+    const rem = lv("show", "remind").find(([n]) => n.startsWith("Reminder"));
+    if (rem) out.push(`A connected reminder call in the 48 hours before the visit is linked with ${rem[1].toFixed(2)}× the average show-up. Only ${pc(rem[2], P.quality.show.rows)} of bookings got one.`);
+    if (ch.length > 1) out.push(`After the visit, ${ch[0][0].toLowerCase()} families convert best (${ch[0][1].toFixed(1)}×); ${ch[ch.length - 1][0].toLowerCase()} families convert worst (${ch[ch.length - 1][1].toFixed(2)}×).`);
+    const und = lv("admit", "outcome").find(([n]) => n === "Undecided");
+    if (und) out.push(`Families noted Undecided after the visit admit at ${und[1].toFixed(2)}× the average: they need a second touch (fee walk-through, principal call) within days.`);
+    out.push(`${int(F.stale)} past visits were never marked Done or No Show. Fixing this is the cheapest win: it turns guesses into facts and tells counsellors whom to re-book.`);
+    const sc = P.scenarios.slice().sort((a, b) => b.add - a.add)[0];
+    if (sc) out.push(`Biggest single move found: ${sc.title.toLowerCase()}, worth about +${one(sc.add)} admissions (${cr(sc.rev)}). Even with every scenario the gap to target stays large, so lead volume per campus also has to rise.`);
+    return out;
+  }
+})();
+</script>
+</body>
+</html>

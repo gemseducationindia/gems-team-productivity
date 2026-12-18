@@ -1,6 +1,6 @@
 """Build the site: copy site/, then encrypt productivity.json once per login in logins.json, holding only that login's data.
 
-    python publish.py productivity.json _site [business.json]
+    python publish.py productivity.json _site [business.json [predict.json]]
 
 Corporate ("all") gets both teams and the Business tab (business.json, see business.py). A school login gets the School tab only, for its campuses, re-indexed so nothing about other
 campuses or the central desk is inside; a school login with "business": true (python logins.py business NAME on) also gets the
@@ -84,5 +84,16 @@ for u, e in logins.items():
     open(os.path.join(out, e["file"]), "wb").write(wrapped + iv + AESGCM(k).encrypt(iv, blob, None))
     index[u] = {k2: e[k2] for k2 in ("iter", "salt", "key", "file", "dispatch", "admin", "gh", "ctm", "manager", "ask") if k2 in e}
     print(f"{u[:8]}: {data['role']}, {len(data['campuses'])} campuses, {len(data['people'])} people{', business tab' if data.get('biz') else ''}")
+# Predictive model page (predict/, see predict.py): Corporate ("all") and admin logins only, same key as their dashboard file
+if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
+    pred = gzip.compress(open(sys.argv[4], "rb").read(), mtime=0)
+    os.makedirs(os.path.join(out, "predict"), exist_ok=True)
+    for u, e in logins.items():
+        if e["campuses"] != "all" and not e.get("admin"): continue
+        k, iv = secrets.token_bytes(32), secrets.token_bytes(12)
+        pub = serialization.load_der_public_key(base64.b64decode(e["pub"]))
+        wrapped = pub.encrypt(k, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))
+        open(os.path.join(out, "predict", e["file"]), "wb").write(wrapped + iv + AESGCM(k).encrypt(iv, pred, None))
+        index[u]["predict"] = 1
 json.dump(index, open(os.path.join(out, "users.json"), "w"), indent=1)
 open(os.path.join(out, ".nojekyll"), "w").close()

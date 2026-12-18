@@ -18,6 +18,14 @@ each school manager's login sees only the School tab for their campuses: https:/
   encrypted with the password, so the refresh job never needs passwords and adding a login needs no secret.
 - Secret: `CRM_TOKEN` (`api_key:api_secret` of the CRM API user) in Settings → Secrets and variables → Actions.
 
+## Predictive model (predict/)
+
+`predict.py business.json predict.json` re-trains three models on every refresh (enquiry → visit booked, booked → turned up,
+visited → admission; numpy logistic regression, hold-out AUC shown on the page), scores every open lead, and forecasts
+admissions per campus to the season end against `targets.json`. `publish.py` encrypts it for Corporate and admin logins only
+(`predict/<file>`); the page is https://gemseducationindia.github.io/gems-team-productivity/predict/ and uses the dashboard's
+sign-in. A failed model run never blocks the dashboard refresh. Rules are at the top of `predict.py`.
+
 ## Add a school manager
 
     pip install cryptography
