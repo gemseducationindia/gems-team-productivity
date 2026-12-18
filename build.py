@@ -72,9 +72,12 @@ person_id = lambda uid: hashlib.sha256(("gems-productivity:person:" + uid.split(
 # Callers the role rules above miss (Jay, 23 Nov 2026): counsellors who have left, whose logins are disabled. The shared
 # admissiondesk@ login was here too until 4 Dec 2026; Jay: it is not central desk (only Arya, Minakshi, Ritu are).
 EXTRA_SCHOOL = {"zainab.sohani@gemsedu.in": ("Zainab", "GEMS Millennium School - Vikhroli")}
+# Central counsellors who have left (logins disabled 18 Dec 2026, Jay): keep their past numbers on the Central desk tab.
+EXTRA_CENTRAL = {"minakshi.sharma@gemsedu.in": "Minakshi Sharma", "ritu.sharma@gemsedu.in": "Ritu Sharma"}
 # View-only school logins (principals, Jay 7 Dec 2026): they have a campus permission but take no leads, so no School tab row.
 NOT_SCHOOL = {"neha.mathur@gemsedu.in"}   # GEMS Jodhpur principal
-central = sorted({u for u, r in roles.items() if "GEMS Central Counsellor" in r and "System Manager" not in r})
+central = sorted({u for u, r in roles.items() if "GEMS Central Counsellor" in r and "System Manager" not in r} | set(EXTRA_CENTRAL))
+for u, n in EXTRA_CENTRAL.items(): full.setdefault(u, n)
 perms = get("User Permission", ["user", "for_value"], [["allow", "=", "CRM Territory"]])
 school = sorted({(p["user"], p["for_value"]) for p in perms if p["user"] in roles and p["user"] not in NOT_SCHOOL
                  and not roles[p["user"]] & {"GEMS Central Counsellor", "System Manager"}}
