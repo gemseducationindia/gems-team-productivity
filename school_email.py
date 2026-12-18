@@ -16,8 +16,6 @@ counsellor table for the day. Per counsellor (school users with a campus permiss
 principals are left out):
 - Calling hours: earliest and latest Exotel call (incoming or outgoing) that day, IST.
 - Calls: incoming + outgoing Exotel call logs that day (whole day), as on the dashboard. Parents reached = Completed with talk time.
-- Follow-ups done = CRM Tasks assigned to them marked Done that day. Follow-ups pending = their open CRM Tasks
-  (not Done / Canceled) due that day or earlier, or with no due date (the CRM's own visit reminders have none).
 - Visits booked / done: the dashboard's school visit rules (build.py), for that day.
 - Enrolments: Business tab new-admission rule (blocking fee paid or enrolled), per deal owner for the day; the school's
   tiles also show the month so far and the whole season so far.
@@ -84,12 +82,6 @@ for c in calls:
     who = c["caller"] if c["type"] == "Outgoing" else c["receiver"]
     if who: first_last[who].append((c["start_time"] or c["creation"])[11:16])
 
-tasks = get("CRM Task", ["assigned_to", "status", "due_date", "modified"], [["assigned_to", "is", "set"]])
-fu_done, fu_pending = defaultdict(int), defaultdict(int)
-for t in tasks:
-    if t["status"] == "Done" and (t["modified"] or "")[:10] == D: fu_done[t["assigned_to"]] += 1
-    elif t["status"] not in ("Done", "Canceled") and (not t["due_date"] or t["due_date"][:10] <= D): fu_pending[t["assigned_to"]] += 1
-
 def hm(sec):
     m = round(sec / 60)
     return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m}m"
@@ -116,7 +108,6 @@ def stats(ids, users, cs, own=False):
         if ids & set(owners): s["vb"] += sched == D; s["vd"] += done == D
     times = sorted(t for u in users for t in first_last.get(u, []))
     s.update(first=times[0] if times else None, last=times[-1] if times else None,
-             fd=sum(fu_done[u] for u in users), fp=sum(fu_pending[u] for u in users),
              en=sum(1 for c, o, d in ENROL if c in cs and d == D and (o in users or not own)),
              en_m=sum(1 for c, o, d in ENROL if c in cs and d[:7] == M and d <= D), en_t=sum(1 for c, o, d in ENROL if c in cs and d <= D))
     return s
@@ -138,7 +129,6 @@ SHORT = lambda c: c.replace("GEMS Millennium School - ", "GMS ").replace("GEMS S
 plural = lambda n, w: f"{n} {w}{'' if n == 1 else 's'}"
 COLS = [("Calling hours", lambda s: f"{t12(s['first'])} – {t12(s['last'])}" if s["first"] else "No calls"),
         ("Calls", lambda s: str(s["dials"])), ("Parents reached", lambda s: str(s["conn"])), ("Talk time", lambda s: hm(s["tt"])),
-        ("Follow-ups done", lambda s: str(s["fd"])), ("Follow-ups pending", lambda s: str(s["fp"])),
         ("Visits booked", lambda s: str(s["vb"])), ("Visits done", lambda s: str(s["vd"])), ("Enrolments", lambda s: str(s["en"]))]
 
 
@@ -168,7 +158,6 @@ def blurb(T):
     hours = f"The team called parents from {t12(T['first'])} to {t12(T['last'])}" if T["first"] else "No calls were logged today"
     calls = f", making {plural(T['dials'], 'call')} and speaking with parents on {T['conn']} of them ({hm(T['tt'])} of talk time)" if T["first"] else ""
     return (f"{hours}{calls}. {plural(T['vb'], 'visit')} booked and {T['vd']} completed. "
-            f"{plural(T['fd'], 'follow-up')} done, {T['fp']} still pending. "
             f"Enrolments: {T['en']} today, {T['en_m']} this month, {T['en_t']} so far.")
 
 
@@ -189,7 +178,7 @@ for key, team in TEAMS.items():
 <p>Dear All,</p>
 <p>Here is today's admissions update for <b>{team['label']}</b>, {DAY.strftime('%A')}, {DAY.day} {DAY.strftime('%B %Y')}.</p>
 {intro}{blocks}
-<p style="color:#6b7280;font-size:12px;margin-top:14px">Calls = incoming + outgoing. Parents reached = answered calls. Follow-ups pending = open CRM follow-up tasks due today or earlier.
+<p style="color:#6b7280;font-size:12px;margin-top:14px">Calls = incoming + outgoing. Parents reached = answered calls.
 Enrolments = blocking fee paid or enrolled; "so far" counts the whole admissions season.</p>
 <p>More detail is on the <a href="https://gemseducationindia.github.io/gems-team-productivity/" style="color:{colour}">team productivity dashboard</a>.</p>
 <p>Best regards,<br>Admissions Desk<br><span style="color:#6b7280">GEMS Education India</span></p></div>"""
