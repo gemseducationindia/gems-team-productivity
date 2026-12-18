@@ -4,11 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 git pull -q --ff-only origin main || true
-python3 -c "import cryptography" 2>/dev/null || pip install -q cryptography
+python3 -c "import cryptography, numpy" 2>/dev/null || pip install -q cryptography numpy
 out=$(mktemp -d)
 python3 build.py "$out/productivity.json"
 python3 business.py "$out/business.json"
-python3 publish.py "$out/productivity.json" "$out/site" "$out/business.json" >/dev/null
+python3 predict.py "$out/business.json" "$out/predict.json" || echo "predict.py failed: dashboard published without the Predictive model update"
+python3 publish.py "$out/productivity.json" "$out/site" "$out/business.json" "$out/predict.json" >/dev/null
 cd "$out/site"
 git init -q -b gh-pages
 git add -A
