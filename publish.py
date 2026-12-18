@@ -84,12 +84,12 @@ for u, e in logins.items():
     open(os.path.join(out, e["file"]), "wb").write(wrapped + iv + AESGCM(k).encrypt(iv, blob, None))
     index[u] = {k2: e[k2] for k2 in ("iter", "salt", "key", "file", "dispatch", "admin", "gh", "ctm", "manager", "ask") if k2 in e}
     print(f"{u[:8]}: {data['role']}, {len(data['campuses'])} campuses, {len(data['people'])} people{', business tab' if data.get('biz') else ''}")
-# Predictive model page (predict/, see predict.py): Corporate ("all") and admin logins only, same key as their dashboard file
+# Predictive model page (predict/, see predict.py): admin logins only, same key as their dashboard file
 if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
     pred = gzip.compress(open(sys.argv[4], "rb").read(), mtime=0)
     os.makedirs(os.path.join(out, "predict"), exist_ok=True)
     for u, e in logins.items():
-        if e["campuses"] != "all" and not e.get("admin"): continue
+        if not e.get("admin"): continue   # admin logins only (Jay, 18 Dec 2026)
         k, iv = secrets.token_bytes(32), secrets.token_bytes(12)
         pub = serialization.load_der_public_key(base64.b64decode(e["pub"]))
         wrapped = pub.encrypt(k, padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None))

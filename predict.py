@@ -1,5 +1,5 @@
 """Predictive admissions model: pull the live CRM, learn what moves a family through the funnel, and write predict.json
-(the Predictive model page, predict/, Corporate and admin logins only).
+(the Predictive model page, predict/, admin logins only).
 
     python predict.py business.json predict.json
 

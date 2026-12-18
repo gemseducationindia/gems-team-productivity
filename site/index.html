@@ -526,7 +526,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     D = data;
     $("#gate").hidden = true; $("#app").hidden = false;
     $("#whoName").textContent = D.user;
-    $("#predLink").hidden = D.role !== "corporate";   // the Predictive model page (predict/, predict.py): Corporate and admin logins
+    $("#predLink").hidden = !(ME && ME.admin);   // the Predictive model page (predict/, predict.py): admin logins only
     if (D.role === "counsellor" || D.role === "central") { S.tab = "central"; S.period = "today"; }   // a central counsellor: own numbers, opening on Today
     else if (D.role !== "corporate") S.tab = "school";
     if (D.biz) S.tab = "business";   // open on the Business tab for every login that has it (Jay, 16 Nov 2026)
