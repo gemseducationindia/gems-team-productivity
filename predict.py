@@ -103,12 +103,25 @@ def grade_band(g):
     return "Grade not set"
 
 
+def work_minutes(a, b):
+    """minutes between a and b that fall in calling hours (9 am-7 pm IST, Mon-Sat): a lead that comes in at night is not late
+    if it is dialled first thing next morning"""
+    if b <= a: return 0.0
+    total, d = 0.0, a.replace(hour=0, minute=0, second=0, microsecond=0)
+    while d <= b:
+        if d.weekday() < 6:
+            lo, hi = max(a, d.replace(hour=9)), min(b, d.replace(hour=19))
+            if hi > lo: total += (hi - lo).total_seconds() / 60
+        d += timedelta(days=1)
+    return total
+
+
 def speed_bucket(mins):
     if mins is None: return "Never dialled"
     if mins <= 15: return "Dialled in 15 min"
     if mins <= 120: return "Dialled in 2 hours"
-    if mins <= 24 * 60: return "Dialled same day"
-    if mins <= 72 * 60: return "Dialled in 1-3 days"
+    if mins <= 600: return "Dialled same day"
+    if mins <= 1800: return "Dialled in 1-3 days"
     return "Dialled after 3 days"
 
 
@@ -218,7 +231,7 @@ def main():
         created = ts(l["creation"])
         cl = calls.get(l["mobile_digits"] or "", [])
         outs = [c for c in cl if c[3] and c[0] >= created - timedelta(minutes=5)]
-        first = (outs[0][0] - created).total_seconds() / 60 if outs else None
+        first = work_minutes(created, outs[0][0]) if outs else None   # calling-hours minutes to the first dial
         wk = [c for c in cl if created - timedelta(minutes=5) <= c[0] <= created + timedelta(days=7)]
         dials7 = sum(1 for c in wk if c[3])
         conn3 = any(c[1] for c in cl if created - timedelta(minutes=5) <= c[0] <= created + timedelta(days=3))
@@ -237,6 +250,7 @@ def main():
         L.append(dict(
             name=name, campus=l["territory"], bulk=is_bulk(l), created=created, booked=booked, booked_t=booked_t, done=done, done_t=done_t,
             applied=applied, admitted=admitted, closed=bool(closed), status=l["status"], visits=vs, num=l["mobile_digits"] or "",
+            first=first,
             f=dict(campus=SHORT(l["territory"]), channel=channel(l["source"]), grade=grade_band(l["grade_applied"]),
                    desk="Central desk" if l["desk"] == "Central" else "School team", speed=speed_bucket(first),
                    connect="Connected in 3 days" if conn3 else "Not connected in 3 days",
@@ -455,7 +469,7 @@ def main():
             v = r["fut"][0]; return f"Reminder call before the visit on {ts(v['scheduled_on']).strftime('%-d %b')}"
         if r["stage"] == "Visit missed": return "Call to re-book the missed visit"
         return "Call now and book a visit" if r["f"]["connect"].startswith("Not") else "Book a visit"
-    top = sorted(open_, key=lambda r: -r["p"])[:150]
+    top = sorted(open_, key=lambda r: -r["p"])[:400]
     acts = [dict(id=r["name"], url=CRM + r["name"], campus=SHORT(r["campus"]), stage=r["stage"], p=round(r["p"], 3), ch=r["f"]["channel"],
                  age=(now - r["created"]).days, act=action(r), show=round(r.get("show", 0), 2) if r["stage"] == "Visit booked" else None) for r in top]
     risky = sorted([r for r in open_ if r["stage"] == "Visit booked" and (ts(r["fut"][0]["scheduled_on"]) - now).days <= 7], key=lambda r: r.get("show", 1))[:60]
@@ -469,9 +483,36 @@ def main():
         x = wk[w]; x[0] += 1; x[1] += r["booked"]; x[2] += r["done"]; x[3] += r["admitted"]
     trend = [[w, *v] for w, v in sorted(wk.items()) if v[0] >= 20]
 
+    # ---------- per-campus diagnostics for the insights tab ----------
+    med = lambda xs: float(np.median(xs)) if xs else None
+    share = lambda xs: round(sum(xs) / len(xs), 3) if xs else None
+    cstats = {}
+    for cname in camp:
+        rs = [r for r in real if r["campus"] == cname]
+        if len(rs) < 20: continue
+        dialable = [r for r in rs if r["f"]["channel"] != "Walk-in"]
+        ch = defaultdict(lambda: [0, 0, 0, 0])
+        for r in rs:
+            x = ch[r["f"]["channel"]]; x[0] += 1; x[1] += r["booked"]; x[2] += r["done"]; x[3] += r["admitted"]
+        vs = [v for v in V if v["campus"] == cname]
+        visited = [r for r in L if r["campus"] == cname and r["done"] and r["done_t"]]
+        op = [r for r in open_ if r["campus"] == cname]
+        cstats[SHORT(cname)] = dict(
+            enq=len(rs), first_med=med([r["first"] for r in dialable if r["first"] is not None]),
+            never=share([r["first"] is None for r in dialable]), within1h=share([r["first"] is not None and r["first"] <= 60 for r in dialable]),
+            conn3=share([r["f"]["connect"].startswith("Connected") for r in dialable]), talk2=share([r["f"]["talk"].startswith("2+") for r in dialable]),
+            remind=share([v["f"]["remind"].startswith("Reminder") for v in vs]), ahead8=share([v["f"]["lead_time"] == "8+ days ahead" for v in vs]),
+            show=share([v["att"] for v in vs]), due=len(vs), stale=stale_by[cname],
+            follow=share([r["follow"].startswith("Follow") for r in visited]),
+            undecided=sum(1 for r in op if r["stage"] == "Visited" and r["f"]["outcome"] in ("Undecided", "Interested", "Very interested")),
+            missed=sum(1 for r in op if r["stage"] == "Visit missed" and (now - r["created"]).days <= 60),
+            untouched=sum(1 for r in op if r["stage"] == "Enquiry" and r["first"] is None and r["f"]["channel"] != "Walk-in"),
+            apps=sum(1 for r in op if r["stage"] == "Application"),
+            ch=sorted([[k, *v] for k, v in ch.items()], key=lambda x: -x[1]))
+
     out = dict(generated=now.strftime("%Y-%m-%dT%H:%M"), today=today, season_end=SEASON_END, quality=dict(book=qA, show=qB, admit=qC),
                app_rate=round(app_rate, 3), funnel=fun, email=email, forecast=fc, group=group, drivers=drivers, scenarios=scen,
-               actions=acts, risk=risk, trend=trend, refs=REF, open=dict(Counter(r["stage"] for r in open_)))
+               actions=acts, risk=risk, trend=trend, cstats=cstats, refs=REF, open=dict(Counter(r["stage"] for r in open_)))
     json.dump(out, open(sys.argv[2], "w"), separators=(",", ":"), default=str)
     print(f"predict: {group['total']:.0f} admissions forecast by {SEASON_END} (P10-P90 {group['lo']}-{group['hi']}), target {group['target']}, {len(open_)} open leads scored")
 
