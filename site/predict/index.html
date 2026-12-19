@@ -217,7 +217,7 @@ ul.read.sm { font-size: 13px; } ul.read.sm li { margin: 3px 0; }
   const STAGE = { book: "Enquiry → visit booked", show: "Visit booked → family turns up", admit: "Visit done → admission" };
 
 
-  const TABS = [["insights", "Insights"], ["campuses", "Campuses"], ["forecast", "Forecast & funnel"], ["drivers", "What works"], ["email", "Email check"], ["leads", "Leads to call"]];
+  const TABS = [["insights", "Insights"], ["campuses", "Campuses"], ["forecast", "Forecast & funnel"], ["drivers", "What works"], ["leads", "Leads to call"]];
   let TAB = (location.hash.slice(1) && TABS.some(([k]) => k === location.hash.slice(1))) ? location.hash.slice(1) : "insights";
 
   function boot(P) {
@@ -228,7 +228,7 @@ ul.read.sm { font-size: 13px; } ul.read.sm li { margin: 3px 0; }
     const draw = () => {
       tabs.replaceChildren(...TABS.map(([k, l]) => h("button", { class: "tab", "aria-selected": String(TAB === k), onclick: () => { TAB = k; history.replaceState(null, "", "#" + k); draw(); }, text: l })));
       const page = $("#page"); page.replaceChildren(h("p", { class: "stamp", text: `Live CRM, retrained every refresh · updated ${dt(P.generated.replace("T", " "))} · forecast to ${dday(P.season_end)}` }));
-      ({ insights, campuses, forecast, drivers, email, leads })[TAB](P, page);
+      ({ insights, campuses, forecast, drivers, leads })[TAB](P, page);
       window.scrollTo(0, 0);
     };
     REDRAW = draw; draw();
@@ -394,24 +394,6 @@ ul.read.sm { font-size: 13px; } ul.read.sm li { margin: 3px 0; }
     show("levers");
   }
 
-  // ---------- tab 4: email check ----------
-  function email(P, page) {
-    const E = P.email, EL = E.live, G = P.group;
-    const erow = (l, a, b, how) => h("tr", null, h("td", { text: l }), h("td", { class: "n", text: a }), h("td", { class: "n", text: b }), h("td", { class: "muted", text: how }));
-    page.append(h("div", { class: "two" },
-      h("div", { class: "card scroll" }, h("div", { class: "ct", text: "Alignd's 18 Dec summary, re-built from the live CRM" }), h("table", null, h("thead", null, h("tr", null, h("th", { text: "Email line" }), h("th", { class: "n", text: "Email" }), h("th", { class: "n", text: "Live" }), h("th", { text: "How it is counted, and the catch" }))),
-        h("tbody", null,
-          erow("Enquiries", int(E.enq), int(EL.enq), "Leads with a campus, no duplicates or tests, bulk imports left out."),
-          erow("Visits booked", int(E.booked), int(EL.booked), "Visit attempt, visit date, Visit Scheduled / Done, or converted."),
-          erow("Visits attended", int(E.done), int(EL.done), "Visit done date, Visit Done, or converted. Walk-ins count as booked and attended."),
-          erow("Applications", int(E.applied), int(EL.applied), "Submitted or further, admitted included."),
-          erow("Enrolled", int(E.admitted), int(EL.admitted), `Blocking Fee Paid or Enrolled (Business tab: ${int(G.now)}).`),
-          erow("45% attend", "45%", pc1(EL.att), `Attended ÷ booked leads. Bookings made ahead with a known outcome: ${pc1(EL.due_att)}.`),
-          erow("Gurugram 95% / Indirapuram 73% / Coimbatore 41%", "", campusAtt(P), "Done ÷ (Done + No Show). Campuses that don't mark No Show look perfect."),
-          erow("75% attendance = +127 admissions, ₹2.8 cr", "548 / 127", `${int(EL.naive_extra)} / ${int(EL.naive_adm)}`, `Assumes no-shows convert like attendees. Model's re-booking estimate: about ${rebook(P)}.`)))),
-      h("div", { class: "card scroll" }, h("div", { class: "ct", text: "Week by week (by enquiry week)" }), trend(P.trend))));
-  }
-
   // ---------- tab 5: leads to call ----------
   let LEADF = {};
   function leads(P, page) {
@@ -450,21 +432,6 @@ ul.read.sm { font-size: 13px; } ul.read.sm li { margin: 3px 0; }
       h("span", { class: "x " + (x >= 1.15 ? "good" : x <= 0.85 ? "bad" : "muted"), text: x.toFixed(2) + "×" }));
   }
 
-  function campusAtt(P) {
-    const pick = ["GMS Gurugram", "GMS Indirapuram", "GMA Coimbatore"];
-    return pick.map((c) => { const v = (P.funnel.campus[c] || {}).v || {}; return pc(v.Done || 0, (v.Done || 0) + (v["No Show"] || 0)); }).join(", ");
-  }
-  const rebook = (P) => { const s = P.scenarios.find((x) => x.key === "rebook"); return s ? Math.round(s.add) : "–"; };
-
-  function trend(T) {
-    const max = Math.max(...T.map((r) => r[1]));
-    return h("table", null, h("thead", null, h("tr", null, ...["Week of", "Enquiries", "", "Booked a visit", "Visited", "Admitted"].map((t, i) => h("th", { class: i && i !== 2 ? "n" : null, text: t })))),
-      h("tbody", null, ...T.map(([w, n, b, d, a]) => h("tr", null, h("td", { text: new Date(w + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("td", { class: "n", text: int(n) }),
-        h("td", { style: "width:30%" }, h("div", { class: "stack", style: "height:10px;background:none" }, h("span", { class: "c-now", style: `width:${100 * n / max}%;border-radius:3px`, title: `${n} enquiries` }))),
-        h("td", { class: "n", text: `${int(b)} (${pc(b, n)})` }), h("td", { class: "n", text: `${int(d)} (${pc(d, n)})` }), h("td", { class: "n", text: `${int(a)} (${pc(a, n)})` })))));
-  }
-
-  // plain-English read-out from this refresh's numbers
 })();
 </script>
 </body>
