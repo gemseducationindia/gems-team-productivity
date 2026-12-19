@@ -89,6 +89,34 @@ details summary { cursor: pointer; font-weight: 500; }
 details li { margin: 4px 0; }
 .pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 980px; background: var(--soft); }
 .p-hi { background: var(--tint); color: var(--cyan-ink); } .p-lo { background: #FBEAEA; color: var(--bad); }
+.tabs { display: flex; gap: 4px; margin-left: 10px; overflow-x: auto; }
+.tab { border: 0; background: transparent; padding: 6px 12px; border-radius: 980px; font-size: 13px; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.tab:hover { background: var(--soft); }
+.tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+.stamp { color: var(--muted); font-size: 12px; margin: 12px 0 10px; }
+.ct { font-weight: 600; font-size: 14px; margin: 0 0 8px; }
+.sec { font-weight: 600; font-size: 15px; margin: 16px 0 8px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ins-grid { display: grid; gap: 10px; margin-top: 10px; }
+@media (min-width: 900px) { .ins-grid { grid-template-columns: repeat(3, 1fr); } }
+.camp-grid { display: grid; gap: 10px; }
+@media (min-width: 700px) { .camp-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .camp-grid { grid-template-columns: repeat(3, 1fr); } }
+.cc-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+ul.read.sm { font-size: 13px; } ul.read.sm li { margin: 3px 0; }
+.ins-grid ul.read { font-size: 13px; padding-left: 16px; } .ins-grid ul.read li { margin: 4px 0; }
+.todo { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tchip { border: 1px solid var(--line-2); background: #fff; border-radius: 980px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+.tchip:hover { border-color: var(--cyan); }
+.two { display: grid; gap: 12px; }
+@media (min-width: 1000px) { .two { grid-template-columns: 1.35fr 1fr; align-items: start; } }
+.pick { cursor: pointer; } .pick:hover td { background: var(--soft); } .pick.on td { background: var(--tint); font-weight: 500; }
+.dcard { max-height: calc(100vh - 300px); overflow: auto; }
+.tbox { max-height: calc(100vh - 200px); overflow: auto; }
+.tbox thead th { position: sticky; top: 0; background: #fff; }
+.card.hero { padding: 14px 18px; }
+.hero .big { font-size: 44px; }
+.fstep { grid-template-columns: 110px 1fr 56px 40px !important; }
 </style>
 </head>
 <body>
@@ -109,7 +137,8 @@ details li { margin: 4px 0; }
 <div id="app" hidden>
   <div class="top"><div class="wrap"><nav class="nav">
     <span class="logo"><img src="../logo.png" alt="GEMS">Predictive model</span>
-    <div class="who"><a href="../">← Productivity &amp; Business</a><span id="whoName"></span><button class="linkbtn" id="signout">Sign out</button></div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="who"><span id="whoName"></span><button class="linkbtn" id="signout">Sign out</button></div>
   </nav></div></div>
   <main class="wrap" id="page"></main>
 </div>
@@ -187,133 +216,231 @@ details li { margin: 4px 0; }
     lead_time: "Days between booking and visit", vday: "Visit day", remind: "Reminder call before visit", outcome: "Visit outcome noted", follow: "Follow-up after visit" };
   const STAGE = { book: "Enquiry → visit booked", show: "Visit booked → family turns up", admit: "Visit done → admission" };
 
+
+  const TABS = [["insights", "Insights"], ["campuses", "Campuses"], ["forecast", "Forecast & funnel"], ["drivers", "What works"], ["email", "Email check"], ["leads", "Leads to call"]];
+  let TAB = (location.hash.slice(1) && TABS.some(([k]) => k === location.hash.slice(1))) ? location.hash.slice(1) : "insights";
+
   function boot(P) {
     if (P.denied) { location.replace("../"); return; }   // not an admin: straight back to the dashboard, nothing shown (Jay, 18 Dec)
     $("#gate").hidden = true; $("#app").hidden = false;
     $("#whoName").textContent = P.user || "";
-    const page = $("#page"); page.replaceChildren();
+    const tabs = $("#tabs");
+    const draw = () => {
+      tabs.replaceChildren(...TABS.map(([k, l]) => h("button", { class: "tab", "aria-selected": String(TAB === k), onclick: () => { TAB = k; history.replaceState(null, "", "#" + k); draw(); }, text: l })));
+      const page = $("#page"); page.replaceChildren(h("p", { class: "stamp", text: `Live CRM, retrained every refresh · updated ${dt(P.generated.replace("T", " "))} · forecast to ${dday(P.season_end)}` }));
+      ({ insights, campuses, forecast, drivers, email, leads })[TAB](P, page);
+      window.scrollTo(0, 0);
+    };
+    REDRAW = draw; draw();
+  }
+  let REDRAW = () => {};
 
-    const G = P.group, F = P.funnel.group, Q = P.quality;
-    page.append(
-      h("h1", { class: "title", text: "Predictive admissions model, 2027-28" }),
-      h("p", { class: "sub" }, `Live CRM, retrained on every refresh · updated ${dt(P.generated.replace("T", " "))} · forecast to ${dday(P.season_end)}`));
-
-    // ---------- hero: the forecast ----------
-    const max = Math.max(G.target, G.hi);
+  // ---------- tab 1: insights ----------
+  function hero(P) {
+    const G = P.group, Q = P.quality, max = Math.max(G.target, G.hi);
     const seg = (v, c, t) => h("span", { class: c, style: `width:${100 * v / max}%`, title: t });
-    page.append(h("div", { class: "card hero" },
-      h("div", null,
-        h("div", { class: "muted", text: `Admissions we will reach by ${dday(P.season_end)} at today's pace` }),
+    return h("div", { class: "card hero" },
+      h("div", null, h("div", { class: "muted", text: "Admissions forecast at today's pace" }),
         h("div", { class: "big", text: int(G.total) }),
-        h("div", { class: "muted" }, `likely range ${int(G.lo)} to ${int(G.hi)} · target ${int(G.target)} · `, h("b", { class: "bad", text: pc(G.total, G.target) + " of target" })),
-        h("div", { class: "chips" }, ...["book", "show", "admit"].map((k) => h("span", { class: "chip", title: `${Q[k].rows} records, ${pc1(Q[k].rate)} positive`, text: `${STAGE[k]} model: accuracy ${Q[k].auc ? Math.round(Q[k].auc * 100) : "–"}/100` })))),
+        h("div", { class: "muted" }, `range ${int(G.lo)}–${int(G.hi)} · target ${int(G.target)} · `, h("b", { class: "bad", text: pc(G.total, G.target) }))),
       h("div", null,
-        h("div", { class: "legend" }, h("span", null, h("i", { class: "c-now" }), `Admitted so far ${int(G.now)}`), h("span", null, h("i", { class: "c-pipe" }), `From open leads +${int(G.pipe)}`),
-          h("span", null, h("i", { class: "c-fut" }), `From enquiries still to come +${int(G.future)}`), h("span", null, h("i", { style: "background:var(--bad);width:2px" }), "Target")),
+        h("div", { class: "legend" }, h("span", null, h("i", { class: "c-now" }), `Admitted ${int(G.now)}`), h("span", null, h("i", { class: "c-pipe" }), `Open leads +${int(G.pipe)}`),
+          h("span", null, h("i", { class: "c-fut" }), `Enquiries still to come +${int(G.future)}`), h("span", null, h("i", { style: "background:var(--bad);width:2px" }), "Target")),
         h("div", { class: "track" }, h("div", { class: "stack" }, seg(G.now, "c-now", `Admitted ${int(G.now)}`), seg(G.pipe, "c-pipe", `Open leads ${one(G.pipe)}`), seg(G.future, "c-fut", `Future enquiries ${one(G.future)}`)),
-          h("div", { class: "tmark", style: `left:${100 * G.target / max}%`, title: `Target ${int(G.target)}` })),
-        h("p", { class: "muted", style: "margin:10px 0 0;font-size:12px" }, `Gap to target: ${int(G.target - G.total)} admissions. ${one(G.weeks_left)} weeks left. Average billing per admission ${cr(G.bill)}, so the forecast is worth about ${cr(G.total * G.bill)}.`))));
+          h("div", { class: "tmark", style: `left:${100 * G.target / max}%` })),
+        h("div", { class: "chips" }, h("span", { class: "chip", text: `Gap ${int(G.target - G.total)}` }), h("span", { class: "chip", text: `${one(G.weeks_left)} weeks left` }),
+          h("span", { class: "chip", text: `Needs ${int((G.target - G.now) / Math.max(1, G.weeks_left))}/week vs ~${int((G.total - G.now) / Math.max(1, G.weeks_left))}/week now` }),
+          ...["book", "show", "admit"].map((k) => h("span", { class: "chip", title: STAGE[k], text: `${{ book: "Booking", show: "Show-up", admit: "Admission" }[k]} model ${Math.round(Q[k].auc * 100)}/100` })))));
+  }
 
-    // ---------- model read-out ----------
-    page.append(h("h2", { text: "Model read-out" }), h("p", { class: "sub", text: "Written from this refresh's numbers." }), h("div", { class: "card" }, h("ul", { class: "read" }, ...readout(P).map((t) => h("li", null, t)))));
+  function insights(P, page) {
+    page.append(hero(P));
+    const g = groupInsights(P);
+    page.append(h("div", { class: "ins-grid" },
+      ...g.map(([t, items]) => h("div", { class: "card" }, h("div", { class: "ct", text: t }), h("ul", { class: "read" }, ...items.map((x) => h("li", null, x)))))));
+  }
 
-    // ---------- per campus forecast ----------
-    page.append(h("h2", { text: "Forecast by campus" }), h("p", { class: "sub", text: "Bar = forecast, red line = target. Open leads are scored one by one from the stage they are at now." }));
+  // ---------- tab 2: campuses: pick one on the left, its detail on the right ----------
+  let CAMP = null;
+  function campuses(P, page) {
+    const order = P.forecast.filter((x) => P.cstats[x.short]);
+    CAMP = CAMP || order[0].short;
+    const list = h("div", { class: "card clist" }), detail = h("div");
+    const draw = () => {
+      list.replaceChildren(h("table", null, h("thead", null, h("tr", null, ...["Campus", "Forecast", "Target", "%", "Weakest step"].map((t, i) => h("th", { class: i && i < 4 ? "n" : null, text: t })))),
+        h("tbody", null, ...order.map((x) => { const w = weakest(P, x.short); return h("tr", { class: "pick" + (x.short === CAMP ? " on" : ""), onclick: () => { CAMP = x.short; draw(); } },
+          h("td", { text: x.short }), h("td", { class: "n", text: int(x.total) }), h("td", { class: "n", text: x.target ? int(x.target) : "–" }),
+          h("td", { class: "n " + (x.target && x.total / x.target < 0.25 ? "bad" : ""), text: x.target ? pc(x.total, x.target) : "–" }), h("td", { class: "muted", text: w ? w[3] : "–" })); }))));
+      detail.replaceChildren(campusCard(P, CAMP));
+    };
+    draw();
+    page.append(h("div", { class: "two" }, list, detail));
+  }
+  function weakest(P, c) {
+    const F = P.funnel.campus[c] || {}, G = P.funnel.group;
+    const rates = [["book", F.booked / F.enq, G.booked / G.enq, "enquiry → booked"], ["attend", F.due >= 10 ? F.attended / F.due : null, G.attended / G.due, "booked → attended"], ["admit", F.done >= 10 ? F.admitted / F.done : null, G.admitted / G.done, "visit → admission"]];
+    const w = rates.filter((r) => r[1] != null).sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
+    return w && w[1] < w[2] ? w : null;
+  }
+
+  const W = (P) => Math.max(1, P.group.weeks_left);
+  function groupInsights(P) {
+    const G = P.group, F = P.funnel.group, C = Object.values(P.cstats);
+    const wavg = (k, wk = "enq") => { let a = 0, b = 0; for (const c of C) if (c[k] != null) { a += c[k] * c[wk]; b += c[wk]; } return b ? a / b : null; };
+    const sum = (k) => C.reduce((a, c) => a + (c[k] || 0), 0);
+    const lv = (k, f) => (P.drivers[k][f] || []).filter(([n, , c]) => c >= 25 && n !== "Other" && n !== "Not set");
+    const talk = lv("book", "talk").find(([n]) => n.startsWith("2+")), rem = lv("show", "remind").find(([n]) => n.startsWith("Reminder"));
+    const lt = lv("show", "lead_time"), lt8 = lt.find(([n]) => n.startsWith("8+")), lt2 = lt.find(([n]) => n.startsWith("1-2"));
+    const ch = lv("admit", "channel").sort((a, b) => b[1] - a[1]), out = lv("admit", "outcome"), und = out.find(([n]) => n === "Undecided"), vi = out.find(([n]) => n === "Very interested");
+    const fc = P.forecast.filter((x) => x.target).sort((a, b) => b.total / b.target - a.total / a.target);
+    const sc = P.scenarios.slice().sort((a, b) => b.add - a.add);
+    return [
+      ["Where we land", [
+        `${int(G.total)} admissions by ${dday(P.season_end)} (${G.lo}–${G.hi}), ${pc(G.total, G.target)} of ${int(G.target)}. To hit target we need ${int((G.target - G.now) / W(P))} a week; we are making about ${int((G.total - G.now) / W(P))}.`,
+        `Closest to target: ${fc.slice(0, 2).map((x) => `${x.short} ${pc(x.total, x.target)}`).join(", ")}. Furthest: ${fc.slice(-3).map((x) => `${x.short} ${pc(x.total, x.target)}`).join(", ")}.`,
+        `${int(G.pipe)} of the forecast sits in leads already in the CRM, ${int(G.future)} must still come in. ${pc(G.future, G.total - G.now)} of what is left depends on new enquiries at today's rate.`]],
+      ["Where families drop out", [
+        `${pc(F.booked, F.enq)} of enquiries book a visit, ${pc(F.done, F.booked)} of bookings attend, ${pc(F.applied, F.done)} of visits apply, ${pc(F.admitted, F.applied)} of applications admit.`,
+        `Biggest leak is before the campus: ${int(F.enq - F.booked)} enquiries never booked, and only ${pc(F.attended, F.due)} of bookings made ahead turn up.`,
+        `${int(F.stale)} past visits were never marked; ${int(sum("missed"))} families missed a visit in the last 60 days and are still open to re-book.`]],
+      ["What the calls tell us", [
+        `Median first dial is ${hrs(wavg("first_med"))} after the enquiry; only ${pc1(wavg("within1h"))} are dialled within the first hour.`,
+        talk ? `A real conversation is the strongest pre-visit lever: 2+ minutes in week 1 books visits ${talk[1].toFixed(1)}× the average, but only ${pc1(wavg("talk2"))} of enquiries get one.` : null,
+        `Dialling faster on its own does not lift bookings in this data; what lifts them is getting through (${pc1(wavg("conn3"))} connect in 3 days) and talking long enough to book.`,
+        `${int(sum("untouched"))} open enquiries were never dialled.`].filter(Boolean)],
+      ["Getting families to turn up", [
+        lt2 && lt8 ? `Book close: 1-2 days ahead shows ${lt2[1].toFixed(2)}×, 8+ days ahead only ${lt8[1].toFixed(2)}×. ${pc1(wavg("ahead8", "due"))} of bookings are 8+ days out.` : null,
+        rem ? `A connected reminder call in the 48 hours before is ${rem[1].toFixed(2)}×; only ${pc1(wavg("remind", "due"))} of bookings got one.` : null,
+        `Show-up of bookings made ahead: ${C.filter((c) => c.due >= 15).sort((a, b) => b.show - a.show).map((c) => `${shortOf(P, c)} ${pc1(c.show)}`).join(", ")}.`].filter(Boolean)],
+      ["After the visit", [
+        ch.length > 1 ? `Walk-ins and referrals convert best; paid digital converts worst after a visit (${ch.map(([n, x]) => `${n} ${x.toFixed(2)}×`).join(", ")}).` : null,
+        und && vi ? `Outcome noted at the visit predicts admission: Very interested ${vi[1].toFixed(2)}×, Undecided ${und[1].toFixed(2)}×. ${int(sum("undecided"))} visited families are still open.` : null,
+        `Only ${pc1(wavg("follow", "enq"))} of visited families get a connected follow-up call within 3 days.`].filter(Boolean)],
+      ["Biggest moves available", sc.map((s) => `${s.title}: +${one(s.add)} admissions (${cr(s.rev)}).`).concat([`Even all of these together close under ${pc(sc.reduce((a, s) => a + s.add, 0), G.target - G.total)} of the gap: lead volume per campus has to rise too.`])],
+    ];
+  }
+  const hrs = (m) => m == null ? "–" : m < 60 ? Math.round(m) + " min" : (m / 60).toFixed(1) + " h";
+  const shortOf = (P, c) => Object.keys(P.cstats).find((k) => P.cstats[k] === c);
+
+  function campusCard(P, c) {
+    const s = P.cstats[c], f = P.forecast.find((x) => x.short === c), F = P.funnel.campus[c] || {}, G = P.funnel.group;
+    const weak = weakest(P, c);
+    const chs = s.ch.filter((x) => x[1] >= 15);
+    const best = chs.filter((x) => x[4] > 0).sort((a, b) => b[4] / b[1] - a[4] / a[1])[0];
+    const dead = chs.filter((x) => x[4] === 0 && x[1] >= 40).sort((a, b) => b[1] - a[1])[0];
+    const need = f.target ? (f.target - f.now) / W(P) : null;
+    const bullets = [
+      f.target ? `Forecast ${int(f.total)} (${f.lo}–${f.hi}) vs ${int(f.target)}: needs ${int(need)}/week, pace ~${one((f.total - f.now) / W(P))}/week.` : `Forecast ${int(f.total)}.`,
+      weak ? `Weakest step: ${weak[3]} at ${pc1(weak[1])} vs group ${pc1(weak[2])}.` : `Every funnel step is at or above the group average.`,
+      `Funnel: ${int(F.enq)} enquiries → ${int(F.booked)} booked → ${int(F.done)} visited → ${int(F.applied)} applied → ${int(F.admitted)} admitted.`,
+      `First dial ${hrs(s.first_med)} after enquiry; ${pc1(s.talk2)} get a 2+ min talk in week 1.`,
+      s.due >= 10 ? `Show-up ${pc1(s.show)} of ${s.due} bookings; reminder call on ${pc1(s.remind)}, ${pc1(s.ahead8)} booked 8+ days out.` : `Too few marked visits to judge show-up.`,
+      s.stale ? `${s.stale} past visits never marked.` : null,
+      best ? `Best channel: ${best[0]} (${best[4]} admissions from ${best[1]} enquiries).` : null,
+      dead ? `${dead[0]}: ${int(dead[1])} enquiries, 0 admissions so far.` : null,
+    ].filter(Boolean);
+    const todo = [[s.missed, "missed visits to re-book"], [s.undecided, "visited, still open"], [s.untouched, "never dialled"], [s.apps, "applications to close"]].filter(([n]) => n > 0);
+    const chT = h("table", { style: "margin-top:10px" }, h("thead", null, h("tr", null, ...["Channel", "Enquiries", "Booked", "Visited", "Admitted"].map((t, i) => h("th", { class: i ? "n" : null, text: t })))),
+      h("tbody", null, ...s.ch.filter((x) => x[1] >= 5).map((x) => h("tr", null, h("td", { text: x[0] }), h("td", { class: "n", text: int(x[1]) }), h("td", { class: "n", text: `${int(x[2])} (${pc(x[2], x[1])})` }),
+        h("td", { class: "n", text: `${int(x[3])} (${pc(x[3], x[1])})` }), h("td", { class: "n" + (x[4] === 0 && x[1] >= 40 ? " bad" : ""), text: `${int(x[4])} (${pc(x[4], x[1])})` })))));
+    return h("div", { class: "card cc" },
+      h("div", { class: "cc-h" }, h("b", { text: c }), f.target ? h("span", { class: "pill " + (f.total / f.target < 0.25 ? "p-lo" : "p-hi"), text: pc(f.total, f.target) + " of target" }) : null),
+      h("ul", { class: "read sm" }, ...bullets.map((b) => h("li", null, b))),
+      todo.length ? h("div", { class: "todo" }, ...todo.map(([n, l]) => h("button", { class: "tchip", title: "Open in Leads to call", onclick: () => { LEADF = { campus: c }; TAB = "leads"; history.replaceState(null, "", "#leads"); REDRAW(); } }, h("b", { text: int(n) }), " " + l))) : null, chT);
+  }
+
+  // ---------- tab 3: forecast & funnel ----------
+  function forecast(P, page) {
     const cmax = Math.max(...P.forecast.map((x) => Math.max(x.target || 0, x.hi)));
-    const ft = h("table", null, h("thead", null, h("tr", null, ...["Campus", "Admitted", "Open leads", "Future enquiries", "Forecast", "Range", "Target", "% of target", ""].map((t, i) => h("th", { class: i && i < 8 ? "n" : null, text: t })))),
+    const ft = h("table", null, h("thead", null, h("tr", null, ...["Campus", "Admitted", "Open leads", "Future", "Forecast", "Range", "Target", "%", ""].map((t, i) => h("th", { class: i && i < 8 ? "n" : null, text: t })))),
       h("tbody", null, ...P.forecast.map((x) => h("tr", null, h("td", { text: x.short }), h("td", { class: "n", text: int(x.now) }), h("td", { class: "n", text: "+" + one(x.pipe) }),
         h("td", { class: "n", title: `${one(x.wk)} enquiries a week, ${(x.p_new * 100).toFixed(1)}% chance each`, text: "+" + one(x.future) }), h("td", { class: "n" }, h("b", { text: int(x.total) })),
         h("td", { class: "n muted", text: `${x.lo}–${x.hi}` }), h("td", { class: "n", text: x.target ? int(x.target) : "–" }),
         h("td", { class: "n " + (x.target && x.total / x.target < 0.5 ? "bad" : ""), text: x.target ? pc(x.total, x.target) : "–" }),
-        h("td", { style: "width:26%;min-width:160px" }, h("div", { class: "track" }, h("div", { class: "stack", style: "height:12px" },
+        h("td", { style: "width:22%;min-width:120px" }, h("div", { class: "track" }, h("div", { class: "stack", style: "height:10px" },
           h("span", { class: "c-now", style: `width:${100 * x.now / cmax}%` }), h("span", { class: "c-pipe", style: `width:${100 * x.pipe / cmax}%` }), h("span", { class: "c-fut", style: `width:${100 * x.future / cmax}%` })),
           x.target ? h("div", { class: "tmark", style: `left:${100 * x.target / cmax}%` }) : null))))));
-    page.append(h("div", { class: "card scroll" }, ft));
-
-    // ---------- how things are ----------
-    page.append(h("h2", { text: "How things are: the funnel" }), h("p", { class: "sub", text: "Every lead since the season opened, same rules as the Business tab. Bulk imports are not enquiries; a visit they book still counts." }));
+    const F = P.funnel.group, V = F.v || {};
     const steps = [["Enquiries", F.enq], ["Visits booked", F.booked], ["Visits attended", F.done], ["Applications", F.applied], ["Admissions", F.admitted]];
     const fun = h("div", { class: "funnel" });
-    steps.forEach(([l, v], i) => {
-      if (i) fun.append(h("div", { class: "fconv", text: `${pc(v, steps[i - 1][1])} move on` }));
-      fun.append(h("div", { class: "fstep" }, h("span", { text: l }), h("div", null, h("div", { class: "b", style: `width:${Math.max(0.6, 100 * v / F.enq)}%` })), h("b", { class: "n", style: "text-align:right", text: int(v) })));
-    });
-    const V = F.v || {};
-    page.append(h("div", { class: "grid g2" }, h("div", { class: "card" }, fun),
-      h("div", { class: "card" },
-        h("div", { class: "grp", text: "Every GEMS Visit record" }),
-        h("table", null, h("tbody", null,
-          h("tr", null, h("td", { text: "Marked Done" }), h("td", { class: "n", text: int(V.Done || 0) })),
-          h("tr", null, h("td", { text: "Marked No Show" }), h("td", { class: "n", text: int(V["No Show"] || 0) })),
-          h("tr", null, h("td", { text: "Cancelled" }), h("td", { class: "n", text: int(V.Cancelled || 0) })),
-          h("tr", null, h("td", null, "Past bookings still ", h("b", { text: "Scheduled" }), " (never marked)"), h("td", { class: "n bad", text: int(F.stale) })),
-          h("tr", { class: "tot" }, h("td", { text: "Real bookings made ahead, with a known outcome: turned up" }), h("td", { class: "n", text: pc(F.attended, F.due) })))),
-        h("p", { class: "muted", style: "font-size:12px;margin:8px 0 0" }, `${int(F.stale)} visits are past their date and still say Scheduled, so nobody knows if the family came. Until they are marked, every show-up number (ours and the email's) is a guess.`))));
+    steps.forEach(([l, v], i) => fun.append(h("div", { class: "fstep" }, h("span", { text: l }), h("div", null, h("div", { class: "b", style: `width:${Math.max(0.6, 100 * v / F.enq)}%` })),
+      h("b", { style: "text-align:right", text: int(v) }), h("span", { class: "muted", style: "font-size:12px", text: i ? pc(v, steps[i - 1][1]) : "" }))));
+    page.append(h("div", { class: "two" },
+      h("div", { class: "card scroll" }, h("div", { class: "ct", text: "Forecast by campus" }), ft),
+      h("div", { class: "grid" },
+        h("div", { class: "card" }, h("div", { class: "ct", text: "Funnel since the season opened" }), fun),
+        h("div", { class: "card" }, h("div", { class: "ct", text: "Every GEMS Visit record" }),
+          h("table", null, h("tbody", null,
+            ...[["Marked Done", V.Done], ["Marked No Show", V["No Show"]], ["Cancelled", V.Cancelled]].map(([l, n]) => h("tr", null, h("td", { text: l }), h("td", { class: "n", text: int(n || 0) }))),
+            h("tr", null, h("td", { text: "Past bookings still Scheduled (never marked)" }), h("td", { class: "n bad", text: int(F.stale) })),
+            h("tr", { class: "tot" }, h("td", { text: "Bookings made ahead that turned up" }), h("td", { class: "n", text: pc(F.attended, F.due) }))))))));
+  }
 
-    // email check
-    const E = P.email, EL = E.live;
-    const erow = (l, a, b, how) => h("tr", null, h("td", { text: l }), h("td", { class: "n", text: a }), h("td", { class: "n", text: b }), h("td", { class: "muted", text: how }));
-    page.append(h("h2", { text: "How the 18 Dec email's numbers were made" }), h("p", { class: "sub", text: "Each figure re-built from the live CRM. Small gaps are leads that moved since the email was written." }),
-      h("div", { class: "card scroll" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Email line" }), h("th", { class: "n", text: "Email" }), h("th", { class: "n", text: "Live now" }), h("th", { text: "How it is counted, and the catch" }))),
-        h("tbody", null,
-          erow("Enquiries", int(E.enq), int(EL.enq), "Leads with a campus, no duplicates or tests, bulk imports (Physical form) left out. The email figure seems to include a few hundred bulk or older leads."),
-          erow("Visits booked", int(E.booked), int(EL.booked), "Lead had a visit attempt, a visit date, status Visit Scheduled / Done, or was converted. Includes bulk-import leads who booked."),
-          erow("Visits attended", int(E.done), int(EL.done), "Lead has a visit done date, status Visit Done, or was converted. Walk-ins count as booked and attended on the same day."),
-          erow("Applications", int(E.applied), int(EL.applied), "Applications submitted or further, including the ones already admitted."),
-          erow("Enrolled", int(E.admitted), int(EL.admitted), "Applications at Blocking Fee Paid or Enrolled. The Business tab counts every such deal (" + int(G.now) + "); a few have no linked lead."),
-          erow("45% of booked visits happen", "45%", pc1(EL.att), `Attended ÷ booked leads. Only ${pc1(EL.due_att)} of real bookings made ahead turn up with a known outcome; walk-ins (booked and attended at once) lift the 45%.`),
-          erow("Gurugram 95%, Indirapuram 73%, Coimbatore 41%", "", campusAtt(P), "Visits marked Done ÷ (Done + No Show). A campus that never marks No Show looks perfect: Gurugram's past visits are mostly still Scheduled, not attended."),
-          erow("75% attendance = +548 families, +127 admissions, ₹2.8 cr", "548 / 127", `${int(EL.naive_extra)} / ${int(EL.naive_adm)}`, `75% × booked − attended, × 28% × 83%, × ₹2.2 L. This assumes no-shows convert like families who came, and that past bookings can still be rescued. The model's re-booking estimate below is about ${rebook(P)} admissions.`)))),
-      h("p", { class: "muted", style: "font-size:12px" }, "Marketing spend lines are not re-built here (they come from the Meta and Google APIs on the marketing audit)."));
-
-    // ---------- what works vs what does not ----------
-    page.append(h("h2", { text: "What is working, and what is not" }), h("p", { class: "sub", text: "How much each factor changes the chance of moving to the next step, against the average family, with everything else held as it is. 1.5× = half as likely again. These are patterns the model found, not proof of cause." }));
-    const sel = h("div", { class: "seg" });
-    const body = h("div", { class: "grid g3" });
-    const showDrivers = (mode) => {
+  // ---------- tab 3: what works ----------
+  function drivers(P, page) {
+    const Q = P.quality;
+    const sc = h("div", { class: "grid g4" }, ...P.scenarios.slice().sort((a, b) => b.add - a.add).map((s) => h("div", { class: "card k" }, h("div", { class: "v good", text: "+" + one(s.add) }),
+      h("div", { class: "s", text: `admissions · ${cr(s.rev)} · ${int(s.n)} families` }), h("p", { style: "margin:6px 0 0;font-size:13px", text: s.title }))));
+    const sel = h("div", { class: "seg" }), body = h("div", { class: "grid g3" });
+    const show = (mode) => {
       sel.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === mode)));
-      body.replaceChildren(...["book", "show", "admit"].map((k) => h("div", { class: "card" }, h("b", { text: STAGE[k] }), h("div", { class: "muted", style: "font-size:12px", text: `base rate ${pc1(Q[k].rate)} · ${int(Q[k].rows)} records` }),
+      body.replaceChildren(...["book", "show", "admit"].map((k) => h("div", { class: "card dcard" }, h("b", { text: STAGE[k] }), h("div", { class: "muted", style: "font-size:12px", text: `base rate ${pc1(Q[k].rate)} · ${int(Q[k].rows)} records` }),
         ...Object.entries(P.drivers[k]).filter(([f]) => mode === "campus" ? f === "campus" : f !== "campus").map(([f, lv]) => [h("div", { class: "grp", text: NAMES[f] || f }),
           ...lv.filter(([name, , n]) => n >= 15 && name !== "Other").sort((a, b) => b[1] - a[1]).map(([name, x, n]) => liftRow(name, x, n))]))));
     };
-    for (const [m, l] of [["levers", "Levers"], ["campus", "Campuses"]]) sel.append(h("button", { "data-m": m, onclick: () => showDrivers(m), text: l }));
-    page.append(h("div", { style: "margin-bottom:10px" }, sel), body); showDrivers("levers");
+    for (const [m, l] of [["levers", "Levers"], ["campus", "Campuses"]]) sel.append(h("button", { "data-m": m, onclick: () => show(m), text: l }));
+    page.append(h("div", { class: "ct", text: "What would move the number (no extra media spend)" }), sc,
+      h("div", { class: "row", style: "margin:14px 0 8px" }, h("div", { class: "ct", style: "margin:0", text: "Factor effect vs the average family (patterns, not proof of cause)" }), sel), body);
+    show("levers");
+  }
 
-    // ---------- scenarios ----------
-    page.append(h("h2", { text: "What would move the number" }), h("p", { class: "sub", text: "Each change run through the model on the families it can still reach. Extra admissions by the season end, with no extra media spend." }),
-      h("div", { class: "grid g4" }, ...P.scenarios.slice().sort((a, b) => b.add - a.add).map((s) => h("div", { class: "card k" }, h("div", { class: "v good", text: "+" + one(s.add) }), h("div", { class: "s", text: `admissions · about ${cr(s.rev)}` }), h("p", { style: "margin:8px 0 0", text: s.title }), h("div", { class: "s", text: `${int(s.n)} families` })))));
+  // ---------- tab 4: email check ----------
+  function email(P, page) {
+    const E = P.email, EL = E.live, G = P.group;
+    const erow = (l, a, b, how) => h("tr", null, h("td", { text: l }), h("td", { class: "n", text: a }), h("td", { class: "n", text: b }), h("td", { class: "muted", text: how }));
+    page.append(h("div", { class: "two" },
+      h("div", { class: "card scroll" }, h("div", { class: "ct", text: "Alignd's 18 Dec summary, re-built from the live CRM" }), h("table", null, h("thead", null, h("tr", null, h("th", { text: "Email line" }), h("th", { class: "n", text: "Email" }), h("th", { class: "n", text: "Live" }), h("th", { text: "How it is counted, and the catch" }))),
+        h("tbody", null,
+          erow("Enquiries", int(E.enq), int(EL.enq), "Leads with a campus, no duplicates or tests, bulk imports left out."),
+          erow("Visits booked", int(E.booked), int(EL.booked), "Visit attempt, visit date, Visit Scheduled / Done, or converted."),
+          erow("Visits attended", int(E.done), int(EL.done), "Visit done date, Visit Done, or converted. Walk-ins count as booked and attended."),
+          erow("Applications", int(E.applied), int(EL.applied), "Submitted or further, admitted included."),
+          erow("Enrolled", int(E.admitted), int(EL.admitted), `Blocking Fee Paid or Enrolled (Business tab: ${int(G.now)}).`),
+          erow("45% attend", "45%", pc1(EL.att), `Attended ÷ booked leads. Bookings made ahead with a known outcome: ${pc1(EL.due_att)}.`),
+          erow("Gurugram 95% / Indirapuram 73% / Coimbatore 41%", "", campusAtt(P), "Done ÷ (Done + No Show). Campuses that don't mark No Show look perfect."),
+          erow("75% attendance = +127 admissions, ₹2.8 cr", "548 / 127", `${int(EL.naive_extra)} / ${int(EL.naive_adm)}`, `Assumes no-shows convert like attendees. Model's re-booking estimate: about ${rebook(P)}.`)))),
+      h("div", { class: "card scroll" }, h("div", { class: "ct", text: "Week by week (by enquiry week)" }), trend(P.trend))));
+  }
 
-    // ---------- trend ----------
-    page.append(h("h2", { text: "Week by week" }), h("p", { class: "sub", text: "Enquiries grouped by the week they came in, and how far each week's families have got so far. Recent weeks have had less time." }), h("div", { class: "card scroll" }, trend(P.trend)));
-
-    // ---------- action lists ----------
+  // ---------- tab 5: leads to call ----------
+  let LEADF = {};
+  function leads(P, page) {
     const camps = [...new Set(P.actions.map((a) => a.campus))].sort();
-    const pickA = h("select", null, h("option", { value: "", text: "All campuses" }), ...camps.map((c) => h("option", { value: c, text: c })));
     const stages = ["Application", "Visited", "Visit booked", "Visit missed", "Enquiry"].filter((s) => P.actions.some((a) => a.stage === s));
-    const pickS = h("select", { style: "margin-left:8px" }, h("option", { value: "", text: "All stages" }), ...stages.map((c) => h("option", { value: c, text: c })));
-    const tA = h("div", { class: "scroll" });
-    const drawA = () => {
-      const rows = P.actions.filter((a) => (!pickA.value || a.campus === pickA.value) && (!pickS.value || a.stage === pickS.value)).slice(0, 60);
-      tA.replaceChildren(h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Stage", "Channel", "Days old", "Chance of admission", "Next step"].map((t, i) => h("th", { class: i === 4 || i === 5 ? "n" : null, text: t })))),
-        h("tbody", null, ...rows.map((a) => h("tr", null, h("td", null, h("a", { href: a.url, target: "_blank", rel: "noopener", text: a.id })), h("td", { text: a.campus }), h("td", { text: a.stage }), h("td", { text: a.ch }),
-          h("td", { class: "n", text: a.age }), h("td", { class: "n" }, h("span", { class: "pill " + (a.p >= 0.4 ? "p-hi" : ""), text: pc1(a.p) })), h("td", { text: a.act }))))));
+    const pickA = h("select", null, h("option", { value: "", text: "All campuses" }), ...camps.map((c) => h("option", { value: c, text: c, selected: LEADF.campus === c })));
+    const pickS = h("select", null, h("option", { value: "", text: "All stages" }), ...stages.map((c) => h("option", { value: c, text: c })));
+    const mode = h("div", { class: "seg" }); let M = "call";
+    const box = h("div", { class: "tbox" });
+    const draw = () => {
+      mode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === M)));
+      pickS.hidden = M !== "call";
+      if (M === "call") {
+        const rows = P.actions.filter((a) => (!pickA.value || a.campus === pickA.value) && (!pickS.value || a.stage === pickS.value)).slice(0, 150);
+        box.replaceChildren(h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Stage", "Channel", "Days old", "Chance", "Next step"].map((t, i) => h("th", { class: i === 4 || i === 5 ? "n" : null, text: t })))),
+          h("tbody", null, ...rows.map((a) => h("tr", null, h("td", null, h("a", { href: a.url, target: "_blank", rel: "noopener", text: a.id })), h("td", { text: a.campus }), h("td", { text: a.stage }), h("td", { text: a.ch }),
+            h("td", { class: "n", text: a.age }), h("td", { class: "n" }, h("span", { class: "pill " + (a.p >= 0.4 ? "p-hi" : ""), text: pc1(a.p) })), h("td", { text: a.act }))))));
+      } else {
+        const rows = P.risk.filter((r) => !pickA.value || r.campus === pickA.value);
+        box.replaceChildren(rows.length ? h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Visit", "Channel", "Chance they turn up"].map((t, i) => h("th", { class: i === 4 ? "n" : null, text: t })))),
+          h("tbody", null, ...rows.map((r) => h("tr", null, h("td", null, h("a", { href: r.url, target: "_blank", rel: "noopener", text: r.id })), h("td", { text: r.campus }), h("td", { text: r.when }), h("td", { text: r.ch }),
+            h("td", { class: "n" }, h("span", { class: "pill " + (r.show < 0.3 ? "p-lo" : ""), text: pc1(r.show) })))))) : h("p", { class: "muted", text: "No visits in the next 7 days." }));
+      }
     };
-    pickA.onchange = drawA; pickS.onchange = drawA; drawA();
-    page.append(h("h2", { text: "Who to work first" }), h("p", { class: "sub", text: "Open leads with the highest chance of becoming an admission, with the step most likely to move them. Opens the lead in the CRM." }),
-      h("div", { class: "card" }, h("div", { style: "margin-bottom:8px" }, pickA, pickS), tA));
-    if (P.risk.length) page.append(h("h2", { text: "Visits in the next 7 days most at risk of a no-show" }), h("p", { class: "sub", text: "Call these families before the visit. A connected reminder call is linked with more families turning up." }),
-      h("div", { class: "card scroll" }, h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Visit", "Channel", "Chance they turn up"].map((t, i) => h("th", { class: i === 4 ? "n" : null, text: t })))),
-        h("tbody", null, ...P.risk.slice(0, 30).map((r) => h("tr", null, h("td", null, h("a", { href: r.url, target: "_blank", rel: "noopener", text: r.id })), h("td", { text: r.campus }), h("td", { text: r.when }), h("td", { text: r.ch }),
-          h("td", { class: "n" }, h("span", { class: "pill " + (r.show < 0.3 ? "p-lo" : ""), text: pc1(r.show) }))))))));
-
-    // ---------- method ----------
-    page.append(h("details", null, h("summary", { text: "How the model works" }), h("ul", null,
-      h("li", { text: "Three models, retrained from scratch on every dashboard refresh from the live CRM and Exotel call logs: enquiry → visit booked within 30 days, booked visit → family turns up, visit done → admission (Blocking Fee Paid or Enrolled)." }),
-      h("li", { text: `Each model is a logistic regression checked on a 25% hold-out it never saw. Accuracy is the AUC × 100: 50 = coin toss, 100 = perfect. Booking ${Math.round(Q.book.auc * 100)}, show-up ${Math.round(Q.show.auc * 100)}, admission ${Math.round(Q.admit.auc * 100)}.` }),
-      h("li", { text: "Call behaviour comes from Exotel logs matched on the parent's number: time to first dial, connected within 3 days, dials and talk time in the first week, a connected call in the 48 hours before a visit, a connected call within 3 days after a visit." }),
-      h("li", { text: "Walk-ins are left out of the booking model, and visits entered on the day or after it are left out of the show-up model (they are not bookings). Past visits still marked Scheduled are left out (outcome unknown). The desk field is not used: it changes when a lead is handed over, so it would give the answer away." }),
-      h("li", { text: `Forecast = admissions so far + every open lead's chance from the stage it is at + the last 4 weeks' enquiry rate × weeks left × the recent enquiries' average chance. Applications use the group rate (${pc1(P.app_rate)} admitted). Leads untouched for over 30 days lose most of their chance. The range is 10th-90th percentile of 4,000 simulations with ±20% on each campus's rates.` }),
-      h("li", { text: "Talk time and connects are partly a result of a family that already wants to visit, so the conversation scenario counts only half of the modelled effect." }))));
+    for (const [m, l] of [["call", "Who to call first"], ["risk", "Visits at risk (next 7 days)"]]) mode.append(h("button", { "data-m": m, onclick: () => { M = m; draw(); }, text: l }));
+    pickA.onchange = pickS.onchange = draw;
+    page.append(h("div", { class: "card" }, h("div", { class: "row", style: "margin-bottom:10px" }, mode, pickA, pickS,
+      h("span", { class: "muted", style: "font-size:12px;margin-left:auto", text: "Ranked by chance of admission · opens the lead in the CRM" })), box));
+    draw(); LEADF = {};
   }
 
   function liftRow(name, x, n) {
@@ -338,27 +465,6 @@ details li { margin: 4px 0; }
   }
 
   // plain-English read-out from this refresh's numbers
-  function readout(P) {
-    const G = P.group, F = P.funnel.group, out = [];
-    out.push(`At today's pace the group reaches about ${int(G.total)} admissions by ${dday(P.season_end)} (range ${G.lo}-${G.hi}), ${pc(G.total, G.target)} of the ${int(G.target)} target. ${int(G.now)} are in, ${int(G.pipe)} more are likely from leads already in the CRM and ${int(G.future)} from enquiries still to come.`);
-    const fc = P.forecast.filter((x) => x.target);
-    const best = fc.slice().sort((a, b) => b.total / b.target - a.total / a.target)[0], worst = fc.slice().sort((a, b) => a.total / a.target - b.total / b.target).slice(0, 2);
-    out.push(`${best.short} is closest to target (${pc(best.total, best.target)}). ${worst.map((x) => `${x.short} (${pc(x.total, x.target)})`).join(" and ")} are furthest.`);
-    const lv = (k, f) => (P.drivers[k][f] || []).filter(([n, , c]) => c >= 25 && n !== "Other" && n !== "Not set");
-    const talk = lv("book", "talk").find(([n]) => n.startsWith("2+")), ch = lv("admit", "channel").sort((a, b) => b[1] - a[1]);
-    if (talk) out.push(`The strongest lever before the visit is a real conversation: families with 2+ minutes of talk in the first week book a visit ${talk[1].toFixed(1)}× as often as the average. The email notes median talk time is about 60 seconds.`);
-    const lt = lv("show", "lead_time").sort((a, b) => b[1] - a[1]);
-    if (lt.length) out.push(`Show-up falls the further ahead a visit is booked: ${lt.map(([n, x]) => `${n.toLowerCase()} ${x.toFixed(2)}×`).join(", ")}. Book visits for the next 1-2 days where possible.`);
-    const rem = lv("show", "remind").find(([n]) => n.startsWith("Reminder"));
-    if (rem) out.push(`A connected reminder call in the 48 hours before the visit is linked with ${rem[1].toFixed(2)}× the average show-up. Only ${pc(rem[2], P.quality.show.rows)} of bookings got one.`);
-    if (ch.length > 1) out.push(`After the visit, ${ch[0][0].toLowerCase()} families convert best (${ch[0][1].toFixed(1)}×); ${ch[ch.length - 1][0].toLowerCase()} families convert worst (${ch[ch.length - 1][1].toFixed(2)}×).`);
-    const und = lv("admit", "outcome").find(([n]) => n === "Undecided");
-    if (und) out.push(`Families noted Undecided after the visit admit at ${und[1].toFixed(2)}× the average: they need a second touch (fee walk-through, principal call) within days.`);
-    out.push(`${int(F.stale)} past visits were never marked Done or No Show. Fixing this is the cheapest win: it turns guesses into facts and tells counsellors whom to re-book.`);
-    const sc = P.scenarios.slice().sort((a, b) => b.add - a.add)[0];
-    if (sc) out.push(`Biggest single move found: ${sc.title.toLowerCase()}, worth about +${one(sc.add)} admissions (${cr(sc.rev)}). Even with every scenario the gap to target stays large, so lead volume per campus also has to rise.`);
-    return out;
-  }
 })();
 </script>
 </body>
