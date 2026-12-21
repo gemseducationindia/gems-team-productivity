@@ -3,7 +3,7 @@
 // .github/workflows/hub-usage.yml with them, so this public run log never shows what anyone did.
 // Stored on the ask-answers branch as one file per month, usage/<YYYY-MM>.json (IST), in the {w, c} form of a login's "meta":
 // the AES key is RSA-wrapped to every admin in logins.json (and to the service key, "svc", so this job can append to it).
-// Admins read it on the Reports Hub (Admin → Usage). Event: {at: ISO time, u: login id, e: "in"|"visit"|"open"|"ask", r?: report, ip?: public IP (from 21 Dec 2026)}.
+// Admins read it on the Reports Hub (Admin → Usage). Event: {at: ISO time, u: login id, e: "in"|"visit"|"open"|"ask", r?: report, ip?: public IP, loc?: rough place "City, State · provider" (from 21 Dec 2026)}.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,7 +50,7 @@ export function clean(u, events, now = Date.now()) {
     const t = Date.parse(x && x.at);
     if (!x || !KINDS.has(x.e) || !(t > now - 2 * 864e5 && t < now + 5 * 60e3)) return null;
     const ip = typeof x.ip === "string" && IPRE.test(x.ip.trim()) ? x.ip.trim().toLowerCase() : null;
-    return { at: new Date(t).toISOString(), u, e: x.e, ...(x.r ? { r: String(x.r).slice(0, 60) } : {}), ...(ip ? { ip } : {}) };
+    return { at: new Date(t).toISOString(), u, e: x.e, ...(x.r ? { r: String(x.r).slice(0, 60) } : {}), ...(ip ? { ip } : {}), ...(ip && typeof x.loc === "string" && x.loc.trim() ? { loc: x.loc.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) } : {}) };
   }).filter(Boolean);
 }
 const monthOf = (iso) => new Date(Date.parse(iso) + 330 * 60e3).toISOString().slice(0, 7);
