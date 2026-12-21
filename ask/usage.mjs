@@ -3,7 +3,7 @@
 // .github/workflows/hub-usage.yml with them, so this public run log never shows what anyone did.
 // Stored on the ask-answers branch as one file per month, usage/<YYYY-MM>.json (IST), in the {w, c} form of a login's "meta":
 // the AES key is RSA-wrapped to every admin in logins.json (and to the service key, "svc", so this job can append to it).
-// Admins read it on the Reports Hub (Admin → Usage). Event: {at: ISO time, u: login id, e: "in"|"visit"|"open"|"ask", r?: report}.
+// Admins read it on the Reports Hub (Admin → Usage). Event: {at: ISO time, u: login id, e: "in"|"visit"|"open"|"ask", r?: report, ip?: public IP (from 21 Dec 2026)}.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ const OAEP = { name: "RSA-OAEP", hash: "SHA-256" };
 const b64 = (s) => Uint8Array.from(Buffer.from(s, "base64"));
 const toB64 = (b) => Buffer.from(b).toString("base64");
 const KINDS = new Set(["in", "visit", "open", "ask"]);
+const IPRE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:.]{2,45})$/i;   // public IPv4 or IPv6 the hub saw for the event
 
 async function serviceKeys(pkcs8B64) {
   const pk = await crypto.subtle.importKey("pkcs8", b64(pkcs8B64), OAEP, true, ["decrypt"]);
@@ -48,7 +49,8 @@ export function clean(u, events, now = Date.now()) {
   return (Array.isArray(events) ? events : []).slice(0, 200).map((x) => {
     const t = Date.parse(x && x.at);
     if (!x || !KINDS.has(x.e) || !(t > now - 2 * 864e5 && t < now + 5 * 60e3)) return null;
-    return { at: new Date(t).toISOString(), u, e: x.e, ...(x.r ? { r: String(x.r).slice(0, 60) } : {}) };
+    const ip = typeof x.ip === "string" && IPRE.test(x.ip.trim()) ? x.ip.trim().toLowerCase() : null;
+    return { at: new Date(t).toISOString(), u, e: x.e, ...(x.r ? { r: String(x.r).slice(0, 60) } : {}), ...(ip ? { ip } : {}) };
   }).filter(Boolean);
 }
 const monthOf = (iso) => new Date(Date.parse(iso) + 330 * 60e3).toISOString().slice(0, 7);
