@@ -196,8 +196,6 @@ html = f"""<div style="font-family:Segoe UI,Arial,sans-serif;color:#111827;font-
 <p>Hi Mayur,</p>
 <p>Counsellor inputs as of <b>{t12(SLOT)}</b>, {DAY.strftime('%A')}, {DAY.day} {DAY.strftime('%B %Y')}.</p>
 <p>{lead}</p>
-<p style="margin-bottom:6px"><b>Team-wise summary</b></p>
-{summary_table}
 {detail}
 <p style="color:#6b7280;font-size:12px;margin-top:14px">Calls = incoming + outgoing Exotel calls from 9:00 AM. Parents reached = answered calls.
 Visits booked = booked today so far. Next update: {t12(SLOTS[SLOTS.index(SLOT) + 1]) if SLOT != SLOTS[-1] else "tomorrow, 10:00 AM"}.</p>
