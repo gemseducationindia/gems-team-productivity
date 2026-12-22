@@ -1,0 +1,37 @@
+# Intraday counsellor inputs email to Mayur (intraday_email.py), Mon-Sat at 10:00, 11:30, 13:00, 15:00, 16:00 IST (asked 22 Dec 2026).
+# Started on time by CRM Server Script "GEMS start intraday inputs email" (workflow_dispatch with the slot). GitHub's own
+# schedule below is only a backup (it can run late): intraday_email.py sends each slot once (subject check in the CRM) and
+# only within 90 minutes of the slot, so extra starts never send twice or send a stale report.
+name: Intraday inputs email
+on:
+  workflow_dispatch:
+    inputs:
+      slot: {description: "Slot HH:MM IST (10:00, 11:30, 13:00, 15:00, 16:00) or auto", required: false, default: "auto"}
+      test_to: {description: "Send a TEST copy to this address only (no guard)", required: false, default: ""}
+  schedule:
+    - cron: "15,40 4 * * 1-6"    # 09:45/10:10 IST -> 10:00 slot backups (09:45 exits: before the slot)
+    - cron: "10,35 6 * * 1-6"    # 11:40/12:05 IST -> 11:30
+    - cron: "40 7 * * 1-6"       # 13:10 IST -> 13:00
+    - cron: "10 8 * * 1-6"       # 13:40 IST -> 13:00
+    - cron: "40 9 * * 1-6"       # 15:10 IST -> 15:00
+    - cron: "40 10 * * 1-6"      # 16:10 IST -> 16:00
+    - cron: "10 11 * * 1-6"      # 16:40 IST -> 16:00
+concurrency: {group: intraday-email, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          if [ -n "$TEST_TO" ]; then python intraday_email.py "${SLOT:-auto}" --test-to "$TEST_TO"
+          else python intraday_email.py "${SLOT:-auto}" --send; fi
+        env:
+          SLOT: ${{ inputs.slot }}
+          TEST_TO: ${{ inputs.test_to }}
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+          INTRA_TO: mayur.kapadne@gemsedu.in
+          INTRA_CC: ""
