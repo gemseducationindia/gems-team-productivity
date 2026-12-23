@@ -528,6 +528,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     $("#whoName").textContent = D.user;
     if (D.role === "counsellor" || D.role === "central") { S.tab = "central"; S.period = "today"; }   // a central counsellor: own numbers, opening on Today
     else if (D.role !== "corporate") S.tab = "school";
+    if (D.role === "school_counsellor") S.period = "today";   // own numbers too
     if (D.biz) S.tab = "business";   // open on the Business tab for every login that has it (Jay, 16 Nov 2026)
     const want = openLink();
     render();
@@ -577,7 +578,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
   }
 
   function tabs() {
-    const list = (D.role === "corporate" ? [["central", "Central desk"], ["school", "School teams"]] : D.role === "counsellor" || D.role === "central" ? [["central", "Central desk"]] : [["school", "School teams"]])
+    const list = (D.role === "corporate" ? [["central", "Central desk"], ["school", "School teams"]] : D.role === "counsellor" || D.role === "central" ? [["central", "Central desk"]] : [["school", D.role === "school_counsellor" ? "My productivity" : "School teams"]])
       .concat(D.biz ? [["business", "Business"]] : [], CALLS ? [["calls", "Call audit"]] : [], ME && ME.admin ? [["users", "Users"]] : []);
     for (const id of ["#tabs", "#mtabs"]) {
       $(id).replaceChildren(...list.map(([k, label]) => h("button", { class: "tab", role: "tab", "aria-selected": String(S.tab === k),
@@ -1000,7 +1001,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     } catch (err) {}
   }
   const access = (e) => e.manager ? "Central desk tab + Central Team Manager (agents on/off)" : e.campuses === "all" ? "Everything (all tabs, all campuses)" : e.campuses === "central" ? "Central desk tab, whole desk"
-    : e.campuses === "counsellor" ? "One central counsellor's own numbers" : e.campuses.map((c) => short(c)).join(", ") + (e.business ? " · School teams + Business" : " · School teams");
+    : e.campuses === "counsellor" ? "One counsellor's own numbers + auto dialler" : e.campuses.map((c) => short(c)).join(", ") + (e.business ? " · School teams + Business" : " · School teams");
 
   async function run(label, fn) {
     if (U.busy) return;
@@ -1288,7 +1289,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 
     $("#page").replaceChildren(
       h("section", null,
-        h("h2", null, isC ? "Central desk" : S.campuses.size === 1 ? short(D.campuses[[...S.campuses][0]]) : S.campuses.size ? [...S.campuses].map((c) => short(D.campuses[c])).join(", ") : "School teams", h("span", null, when)),
+        h("h2", null, isC ? "Central desk" : D.role === "school_counsellor" ? "My productivity" : S.campuses.size === 1 ? short(D.campuses[[...S.campuses][0]]) : S.campuses.size ? [...S.campuses].map((c) => short(D.campuses[c])).join(", ") : "School teams", h("span", null, when)),
         h("div", { class: "kpis" },
           kpi("Dials", int(tot.dials)), kpi("Connects", int(tot.connects)), kpi("Connect rate", pct(tot.connects, tot.dials)),
           kpi("Talk time", hm(tot.talk)), kpi("Visits scheduled", int(tot.sched)), kpi("Visits done", int(tot.done)))),

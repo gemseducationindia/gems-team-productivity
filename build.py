@@ -88,7 +88,7 @@ campuses = sorted({c for _, c in school} | {p["for_value"] for p in perms})
 # people: one row per central counsellor, and one per (school counsellor, campus)
 people, pidx = [], {}
 for u in central: pidx[("c", u)] = len(people); people.append({"n": first(u), "t": "c", "u": person_id(u)})
-for u, c in school: pidx[("s", u, c)] = len(people); people.append({"n": first(u), "t": "s", "c": campuses.index(c)})
+for u, c in school: pidx[("s", u, c)] = len(people); people.append({"n": first(u), "t": "s", "c": campuses.index(c), "u": person_id(u)})
 school_of = defaultdict(list)          # user -> [(campus, person idx)]
 for u, c in school: school_of[u].append((c, pidx[("s", u, c)]))
 central_set = set(central)
