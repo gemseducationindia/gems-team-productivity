@@ -985,15 +985,16 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     }
     await fillAskTokens();
   }
-  // school logins added outside the Users tab (logins.py) have no Ask GEMS token: an admin opening the Users tab seals it for them
+  const wantsAsk = (e) => !!e.pub && !e.service && (e.campuses === "all" || Array.isArray(e.campuses));
+  // school and all-campus logins added outside the Users tab (logins.py) have no Ask GEMS token: an admin opening the Users tab seals it for them
   async function fillAskTokens() {
     if (!GH || !ASKTOK) return;
-    const need = Object.keys(U.logins).filter((u) => !U.logins[u].ask && Array.isArray(U.logins[u].campuses) && U.logins[u].pub);
+    const need = Object.keys(U.logins).filter((u) => !U.logins[u].ask && wantsAsk(U.logins[u]));
     if (!need.length) return;
     try {
       const added = {};
       await saveLogins(async (L) => {
-        for (const u of need) if (L[u] && !L[u].ask && Array.isArray(L[u].campuses) && L[u].pub) added[u] = L[u].ask = await wrapFor(L[u].pub, enc(ASKTOK));
+        for (const u of need) if (L[u] && !L[u].ask && wantsAsk(L[u])) added[u] = L[u].ask = await wrapFor(L[u].pub, enc(ASKTOK));
       }, `Users tab: switch on GEMS Pulse for ${need.length} login(s)`);
       await patchPublished((idx) => { for (const [u, a] of Object.entries(added)) if (idx[u]) idx[u].ask = a; });
     } catch (err) {}
