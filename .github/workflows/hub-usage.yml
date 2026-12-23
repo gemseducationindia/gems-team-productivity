@@ -8,7 +8,7 @@ on:
       u: {description: "Login id", required: true}
       e: {description: "Sealed events", required: true}
 permissions: {contents: write}
-concurrency: {group: hub-usage, cancel-in-progress: false}
+# no concurrency group: GitHub keeps only one waiting run in a group and cancels the rest, which would lose their events
 jobs:
   log:
     runs-on: ubuntu-latest

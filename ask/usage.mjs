@@ -3,7 +3,8 @@
 // .github/workflows/hub-usage.yml with them, so this public run log never shows what anyone did.
 // Stored on the ask-answers branch as one file per month, usage/<YYYY-MM>.json (IST), in the {w, c} form of a login's "meta":
 // the AES key is RSA-wrapped to every admin in logins.json (and to the service key, "svc", so this job can append to it).
-// Admins read it on the Reports Hub (Admin → Usage). Event: {at: ISO time, u: login id, e: "in"|"visit"|"open"|"ask", r?: report, ip?: public IP, loc?: rough place "City, State · provider" (from 21 Dec 2026)}.
+// Admins read it on the Reports Hub (Admin → Usage). Event: {at: ISO time, u: login id, e: "in"|"visit"|"open"|"ask"|"active"|"out", r?: report, ip?: public IP, loc?: rough place "City, State · provider" (from 21 Dec 2026),
+// d?: device "Computer · Chrome", to?: ISO end time of an "active" stretch (both from 23 Dec 2026)}. Stretches less than 20 minutes apart are joined into one row.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const OAEP = { name: "RSA-OAEP", hash: "SHA-256" };
 const b64 = (s) => Uint8Array.from(Buffer.from(s, "base64"));
 const toB64 = (b) => Buffer.from(b).toString("base64");
-const KINDS = new Set(["in", "visit", "open", "ask"]);
+const KINDS = new Set(["in", "visit", "open", "ask", "active", "out"]);
 const IPRE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:.]{2,45})$/i;   // public IPv4 or IPv6 the hub saw for the event
 
 async function serviceKeys(pkcs8B64) {
@@ -50,8 +51,20 @@ export function clean(u, events, now = Date.now()) {
     const t = Date.parse(x && x.at);
     if (!x || !KINDS.has(x.e) || !(t > now - 2 * 864e5 && t < now + 5 * 60e3)) return null;
     const ip = typeof x.ip === "string" && IPRE.test(x.ip.trim()) ? x.ip.trim().toLowerCase() : null;
-    return { at: new Date(t).toISOString(), u, e: x.e, ...(x.r ? { r: String(x.r).slice(0, 60) } : {}), ...(ip ? { ip } : {}), ...(ip && typeof x.loc === "string" && x.loc.trim() ? { loc: x.loc.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) } : {}) };
+    const to = x.e === "active" ? Date.parse(x.to) : null, d = typeof x.d === "string" ? x.d.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) : "";
+    if (x.e === "active" && !(to >= t && to < now + 5 * 60e3 && to - t < 864e5)) return null;
+    return { at: new Date(t).toISOString(), u, e: x.e, ...(to ? { to: new Date(to).toISOString() } : {}), ...(d ? { d } : {}), ...(x.r ? { r: String(x.r).slice(0, 60) } : {}), ...(ip ? { ip } : {}), ...(ip && typeof x.loc === "string" && x.loc.trim() ? { loc: x.loc.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) } : {}) };
   }).filter(Boolean);
+}
+// add events to the month's rows; an active stretch that carries on from this login's last one (same IP, under 20 minutes apart) extends it
+export function merge(rows, evs) {
+  for (const ev of evs) {
+    if (ev.e !== "active") { if (!rows.some((r) => r.u === ev.u && r.at === ev.at && r.e === ev.e)) rows.push(ev); continue; }   // a page that closed while sending sends again next time
+    const last = rows.findLast((r) => r.u === ev.u && r.e === "active");
+    if (last && ev.at >= last.at && Date.parse(ev.at) - Date.parse(last.to) < 20 * 60e3 && (last.ip === ev.ip || ev.at < last.to)) { if (ev.to > last.to) last.to = ev.to; }
+    else rows.push(ev);
+  }
+  return rows;
 }
 const monthOf = (iso) => new Date(Date.parse(iso) + 330 * 60e3).toISOString().slice(0, 7);
 
@@ -68,18 +81,18 @@ export async function append(u, events, { repo = process.env.GITHUB_REPOSITORY, 
   for (const ev of events) (byMonth[monthOf(ev.at)] ||= []).push(ev);
   for (const [m, evs] of Object.entries(byMonth)) {
     const path = `usage/${m}.json`;
-    for (let i = 0; ; i++) {   // runs are queued one at a time (concurrency group), but retry a lost race on the file anyway
+    for (let i = 0; ; i++) {   // several runs can save at once: a lost race on the file starts again from the new version
       const g = await api("GET", `contents/${path}?ref=ask-answers`);
       let sha, rows = [];
       if (g.ok) { const f = await g.json(); sha = f.sha; rows = (await openMonth(pk, JSON.parse(Buffer.from(f.content, "base64").toString()))).rows || []; }
       else if (g.status !== 404) throw new Error("read " + path + ": " + g.status);
-      rows.push(...evs);
+      merge(rows, evs);
       if (process.env.ASK_DRY) return console.log(path, rows.length, "rows");
       const sealed = await sealMonth(L, pub, { rows });
       const r = await api("PUT", "contents/" + path, { message: "Reports Hub usage", branch: "ask-answers", sha,
         content: toB64(new TextEncoder().encode(JSON.stringify(sealed))) });
       if (r.ok) break;
-      if (i >= 4) throw new Error("couldn't save " + path + ": " + r.status);
+      if (i >= 9) throw new Error("couldn't save " + path + ": " + r.status);
       await new Promise((res) => setTimeout(res, 800 * (i + 1) + Math.random() * 800));
     }
   }
