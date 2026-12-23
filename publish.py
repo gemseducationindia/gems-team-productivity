@@ -34,7 +34,10 @@ def biz_subset(b, allowed):
 def counsellor(d, person):
     # one central counsellor's own Central desk numbers: their row only, other owners dropped from shared leads, no school data
     me = [i for i, p in enumerate(d["people"]) if p["t"] == "c" and p.get("u") == person]
-    if not me: raise SystemExit(f"counsellor login {person}: no central counsellor with that id in the CRM")
+    if not me:
+        # a school counsellor (team-manager team.json "school_agents", Jay 23 Dec): her login opens only her auto dialler,
+        # so her dashboard file carries no numbers at all
+        return dict(role="school_counsellor", updated=d.get("updated"), campuses=[], people=[], days=[], cbook=[], cvis=[], sbook=[], svis=[], biz=None)
     i = me[0]; mine = lambda owners: i in owners
     return dict(d, role="counsellor", campuses=[], people=[{"n": d["people"][i]["n"], "t": "c"}],
                 days=[[r[0], 0, *r[2:]] for r in d["days"] if r[1] == i],
