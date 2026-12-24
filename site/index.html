@@ -730,7 +730,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
   const KLABEL = { "Nursery": "Pre EY", "Junior KG": "EY1", "Senior KG": "EY2" };
   const isEYNames = (c) => D.biz.campuses[c] === "GEMS Modern Academy - Kochi";
   const glabel = (g, c) => (c != null && isEYNames(c) && KLABEL[g]) || GLABEL[g] || (/^Grade \d+$/.test(g) ? "Grade " + g.slice(6).padStart(2, "0") : g);
-  const BLANK = () => ({ leads: 0, vs: 0, vd: 0, hot: 0, warm: 0, wait: 0, normal: 0, rte: 0, adm: 0, all: 0, gross: 0, disc: 0, existing: 0, capacity: 0, est: 0 });
+  const BLANK = () => ({ leads: 0, vs: 0, vd: 0, hot: 0, warm: 0, wait: 0, normal: 0, rte: 0, adm: 0, all: 0, gross: 0, disc: 0, existing: 0, capacity: 0, est: 0, bd: [] });
   // one cell per campus x grade for the period; money in paise so every sum is exact
   function bizCells() {
     const B = D.biz, [a, b] = brange(), cells = new Map(), inP = (d) => d != null && d >= a && d <= b;
@@ -741,15 +741,26 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
       const x = at(c, g); if (inP(ld)) { x.leads++; if (p === "H") x.hot++; if (p === "W") x.warm++; } if (inP(sd)) x.vs++; if (inP(dd)) x.vd++;
     }
     for (const [c, g, d] of B.wait || []) if (inP(d)) at(c, g).wait++;
-    for (const [c, g, type, d, fees, est] of B.deals) {
+    for (const [c, g, type, d, fees, est, bd] of B.deals) {
       const x = at(c, g); x.all++;
       if (!inP(d)) continue;
-      x.adm++; if (est) x.est++; if (type === "Normal") x.normal++; if (type === "RTE") x.rte++;
+      x.adm++; if (bd != null) x.bd[bd] = (x.bd[bd] || 0) + 1; if (est) x.est++; if (type === "Normal") x.normal++; if (type === "RTE") x.rte++;
       for (const [p, ds] of fees) { x.gross += Math.round(p * 100); x.disc += Math.round(ds * 100); }
     }
     return [...cells.values()];
   }
-  const sumCells = (cs) => cs.reduce((t, x) => { for (const k in t) t[k] += x[k]; return t; }, BLANK());
+  const sumCells = (cs) => cs.reduce((t, x) => {
+    for (const k in t) if (k === "bd") x.bd.forEach((n, i) => { t.bd[i] = (t.bd[i] || 0) + (n || 0); }); else t[k] += x[k];
+    return t;
+  }, BLANK());
+  // one campus by grade: new admissions split by board (CRM Deal curriculum) in place of Target / % Ach, which the cards already
+  // show (Jay, 24 Dec 2026). Columns = the boards that campus has admissions in (all time, so they stay put across periods).
+  const BLABEL = { "Cambridge IGCSE": "Cambridge" };
+  const boardView = () => oneCampus() && S.bgrade && (D.biz.boards || []).length > 0;
+  function campusBoards(c) {
+    const seen = new Set(D.biz.deals.filter((r) => r[0] === c && r[6] != null).map((r) => r[6]));
+    return D.biz.boards.map((_, i) => i).filter((i) => seen.has(i));
+  }
   // rows for the view: campuses (+ all-campus total) or the grades of one campus / all campuses (+ total)
   const oneCampus = () => S.bview !== "all" && S.bview !== "total";
   function bizRows() {
@@ -846,6 +857,9 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     const when = S.bper === "all" ? "All time" : a === b ? fmt(a, { year: "numeric" }) : fmt(a) + " – " + fmt(b, { year: "numeric" });
     const where = byCampus ? allc() : S.bview === "total" ? allc() + " by grade" : short(D.biz.campuses[+S.bview]);
     const first = byCampus || (oneCampus() && !S.bgrade) ? "Campus" : "Grade";
+    const bv = boardView(), bds = bv ? campusBoards(+S.bview) : [];
+    const midHead = bv ? [{ group: "New Admissions by Board", cols: bds.length ? bds.map((i) => BLABEL[D.biz.boards[i]] || D.biz.boards[i]) : ["–"] }] : ["Target Admissions", "% Ach"];
+    const midCells = (r) => (bv ? (bds.length ? bds.map((i) => bint(r.bd[i] || 0)) : ["–"]) : tgtCells(r));
     $("#page").replaceChildren(
       h("div", { class: "phead" },   // print only: title block for the landscape printout
         h("img", { src: "logo.png", alt: "", width: 30, height: 30 }),
@@ -860,14 +874,14 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
           kpi("Net Billing", money(tot.gross - tot.disc) + star(tot)))),
       h("section", { class: "bsec" },
         h("h2", null, "Business report by " + first.toLowerCase(), h("span", null, "₹ L = lakh")),
-        h("div", { class: "panel" }, bizTable(first, ["Total Leads", "Walk-Ins", admHead()].concat(S.badm ? ["Normal", "RTE"] : [], ["Target Admissions", "% Ach"])
+        h("div", { class: "panel" }, bizTable(first, ["Total Leads", "Walk-Ins", admHead()].concat(S.badm ? ["Normal", "RTE"] : [], midHead)
           .concat(SHOW_CAPACITY ? ["Admissions (Carry Forwards)", "Net Total Admission", "Current Capacity", "Capacity Utilization %"] : [])
           .concat(["Gross Billing (₹ L)", "Discount Given (₹ L)", "Discount %", "Net Billing (₹ L)"]),
-          rows, (r) => [bint(r.leads), bint(r.vd), bint(r.adm)].concat(S.badm ? [bint(r.normal), bint(r.rte)] : [], tgtCells(r))
+          rows, (r) => [bint(r.leads), bint(r.vd), bint(r.adm)].concat(S.badm ? [bint(r.normal), bint(r.rte)] : [], midCells(r))
             .concat(SHOW_CAPACITY ? [bint(r.existing), bint(occ(r)), bint(r.capacity), bpct(occ(r), r.capacity)] : [])
             .concat([lakh(r.gross) + star(r), lakh(r.disc) + star(r), discPct(r), lakh(r.gross - r.disc) + star(r)]), "even" + (S.badm ? " open" : ""),
           // billing columns sized so their headers sit on one line (Jay, 16 Nov 2026)
-          ["160px"].concat(Array(S.badm ? 7 : 5).fill(null), ["132px", "148px", "96px", "124px"])),
+          ["160px"].concat(Array((S.badm ? 5 : 3) + (bv ? Math.max(bds.length, 1) : 2)).fill(null), ["132px", "148px", "96px", "124px"])),
           tot.est ? h("p", { class: "note" }, "* Includes estimated fees for " + bint(tot.est) + " admission" + (tot.est > 1 ? "s" : "") + " whose grade has no fee grid in the CRM yet (GMS Kochi Grades 6 and 7). Tuition is taken at the Grade 5 rate of ₹1,75,450 until the grid is added.") : null)),
       h("section", { class: "bsec funnel-sec" },
         h("h2", null, "Sales funnel by " + first.toLowerCase(), h("span", { class: "ponly" }, where + " · " + when)),
@@ -879,7 +893,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
         h("summary", null, "How these numbers are counted"),
         h("p", null, "Live from the CRM; tests and duplicates excluded; GMS Raipur left out. ", h("b", null, "Period"), " filters leads (enquiry date), visits (visit date), new admissions and billing (blocking fee date). Amounts on the cards are in crores from ₹1 Cr up, else in lakhs."),
         h("p", null, h("b", null, "New admissions"), " = Blocking Fee Paid or Enrolled. The arrow next to Total New Admissions opens the Normal / RTE split (from the application)."),
-        h("p", null, h("b", null, "Target Admissions"), " = the 2027-28 season admission targets per campus. ", h("b", null, "% Ach"), " = new admissions ÷ annual target, always using all new admissions so far (every admission before November counts), whatever the period. Grade rows show – because targets are set per campus."),
+        h("p", null, h("b", null, "Target Admissions"), " = the 2027-28 season admission targets per campus. ", h("b", null, "% Ach"), " = new admissions ÷ annual target, always using all new admissions so far (every admission before November counts), whatever the period. Grade rows show – because targets are set per campus. With one campus shown by grade, these two columns are replaced by ", h("b", null, "New Admissions by Board"), ": that grade's new admissions split by the board on the application (CBSE, ICSE, Cambridge, IB); \"Not set\" = no board entered. The board columns add up to Total New Admissions."),
         h("p", null, h("b", null, "Gross Billing"), " = published application, blocking, tuition and annual fees on every application, plus prospectus where ticked; ", h("b", null, "Discount Given"), " = discounts on those fees; ", h("b", null, "Net Billing"), " = net payable after discount (published − discount), not collections."),
         h("p", null, h("b", null, "Funnel"), ": Lead to Visit Booked % = visits booked ÷ leads, Visit Booked to Visit Done % = visits done ÷ visits booked, Visit Done to Admission % = new admissions ÷ visits done."),
         h("p", null, h("b", null, "Pipeline"), ": Warm / Hot = leads whose intent is Warm / Hot now (the application's intent once converted), not Junk or Lost, and with no application submitted yet; dated by enquiry date like Total Leads. ", h("b", null, "Applications"), " = applications submitted, fee paid, documents submitted, offer letter released or waitlisted, and not yet a new admission, withdrawn or rejected; dated by application date. ", h("b", null, "Total New Admissions"), " = Blocking Fee Paid or Enrolled. A lead sits in only one of the four. Bulk imports are left out of lead counts."),
