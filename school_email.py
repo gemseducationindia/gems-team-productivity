@@ -1,12 +1,15 @@
 """Daily school admissions team calling emails, one per school team, from the live CRM. Same counting rules as the
 productivity dashboard (build.py) and the central desk email (central_email.py).
 
-Usage: python3 school_email.py [YYYY-MM-DD] [--send] [--force] [--team KEY] [--test-to EMAIL]
+Usage: python3 school_email.py [YYYY-MM-DD] [--send] [--force] [--team KEY] [--test-to EMAIL] [--slot HH:MM|auto]
   date defaults to today IST; without --send it only writes school-<team>.html files.
   --send       sends each team's email once a day (skips a team whose email for that day was already sent).
   --force      sends even outside the window / when already sent.
   --team KEY   only that team (key from the teams file).
   --test-to X  sends every team's email to X only, no CC, subject starts "TEST - " (never trips the once-a-day guard).
+  --slot S     intraday progress email (Jay, 24 Dec 2026): same email, the day so far, at 10:00, 11:00, 13:00, 15:00, 16:00 IST.
+               auto = latest slot that has begun. Sends each slot once a day, only Mon-Sat, only within 90 min of the slot.
+               Recipients come from /private/files/school_intraday_teams.json (same shape as the evening file).
 
 Teams and recipients are NOT in this public repo: they come from the private CRM file /private/files/school_email_teams.json
 (read with CRM_TOKEN), shaped {"<key>": {"label": "...", "campuses": ["<CRM Territory>", ...], "to": [...], "cc": [...]}}.
@@ -33,11 +36,19 @@ IST = timezone(timedelta(hours=5, minutes=30))
 argv = sys.argv[1:]
 opt = lambda k: argv[argv.index(k) + 1] if k in argv and argv.index(k) + 1 < len(argv) else None
 TEAM, TEST_TO = opt("--team"), opt("--test-to")
-args = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] not in ("--team", "--test-to"))]
+args = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] not in ("--team", "--test-to", "--slot"))]
 DAY = date.fromisoformat(args[0]) if args else datetime.now(IST).date()
 D, M = DAY.isoformat(), DAY.isoformat()[:7]
 SEND, FORCE = "--send" in argv or bool(TEST_TO), "--force" in argv or bool(TEST_TO)
-if SEND and not FORCE and not args:
+SLOTS = ["10:00", "11:00", "13:00", "15:00", "16:00"]
+SLOT, NOW = opt("--slot"), datetime.now(IST)
+if SLOT == "auto": SLOT = max((x for x in SLOTS if x <= f"{NOW:%H:%M}"), default=SLOTS[0])
+if SLOT and SLOT not in SLOTS: sys.exit(f"--slot must be auto or one of {', '.join(SLOTS)}")
+if SLOT and SEND and not FORCE:
+    start = datetime.combine(NOW.date(), datetime.strptime(SLOT, "%H:%M").time(), IST)
+    if args or NOW.weekday() == 6 or not (start <= NOW < start + timedelta(minutes=90)):
+        print(f"outside the {SLOT} send window ({NOW:%a %d %b %H:%M} IST), not sending"); sys.exit(0)
+if SEND and not FORCE and not args and not SLOT:
     now = datetime.now(IST)
     if now.weekday() == 6 or not (19 <= now.hour < 22):
         print(f"outside the Mon-Sat 7-10 pm IST send window ({now:%a %d %b %H:%M} IST), not sending"); sys.exit(0)
@@ -55,7 +66,8 @@ def get(doctype, fields, filters):
     return json.loads(call(f"{HOST}/api/resource/{urllib.parse.quote(doctype)}?{urllib.parse.urlencode(q)}"))["data"]
 
 
-TEAMS = json.load(open(os.environ["SCHOOL_TEAMS_FILE"])) if os.environ.get("SCHOOL_TEAMS_FILE") else json.loads(call(f"{HOST}/private/files/school_email_teams.json"))
+TEAMS_FILE = "school_intraday_teams.json" if SLOT else "school_email_teams.json"
+TEAMS = json.load(open(os.environ["SCHOOL_TEAMS_FILE"])) if os.environ.get("SCHOOL_TEAMS_FILE") else json.loads(call(f"{HOST}/private/files/{TEAMS_FILE}"))
 if TEAM: TEAMS = {TEAM: TEAMS[TEAM]}
 
 # dashboard data (people, calls per day, visits, lead books) so the numbers tally with the productivity report
@@ -155,12 +167,19 @@ def tiles(T, colour):
 
 
 def blurb(T):
-    hours = f"The team called parents from {t12(T['first'])} to {t12(T['last'])}" if T["first"] else "No calls were logged today"
+    hours = (f"The team called parents from {t12(T['first'])} to {t12(T['last'])}" if T["first"]
+             else "No calls logged yet today" if SLOT else "No calls were logged today")
     calls = f", making {plural(T['dials'], 'call')} and speaking with parents on {T['conn']} of them ({hm(T['tt'])} of talk time)" if T["first"] else ""
     return (f"{hours}{calls}. {plural(T['vb'], 'visit')} booked and {T['vd']} completed. "
             f"Enrolments: {T['en']} today, {T['en_m']} this month, {T['en_t']} so far.")
 
 
+ASOF = t12(f"{NOW:%H:%M}") if SLOT and not args else t12(SLOT) if SLOT else None
+WHEN = f"{DAY.strftime('%A')}, {DAY.day} {DAY.strftime('%B %Y')}"
+HEAD = (f"Here is today's admissions progress so far for <b>{{label}}</b>, as of <b>{ASOF}</b>, {WHEN}." if SLOT
+        else f"Here is today's admissions update for <b>{{label}}</b>, {WHEN}.")
+NEXT = (f"Next update: {t12(SLOTS[SLOTS.index(SLOT) + 1])}; the full-day summary follows at 7:35 PM." if SLOT and SLOT != SLOTS[-1]
+        else "The full-day summary follows at 7:35 PM." if SLOT else "")
 FAILED = False
 for key, team in TEAMS.items():
     secs = [[c] for c in team["campuses"]] if team.get("split") else [team["campuses"]]
@@ -176,17 +195,19 @@ for key, team in TEAMS.items():
     intro = "" if team.get("split") else f"<p>{blurb(T)}</p>"
     html = f"""<div style="font-family:Segoe UI,Arial,sans-serif;color:#111827;font-size:14px;line-height:1.55">
 <p>Dear All,</p>
-<p>Here is today's admissions update for <b>{team['label']}</b>, {DAY.strftime('%A')}, {DAY.day} {DAY.strftime('%B %Y')}.</p>
+<p>{HEAD.format(label=team['label'])}</p>
 {intro}{blocks}
 <p style="color:#6b7280;font-size:12px;margin-top:14px">Calls = incoming + outgoing. Parents reached = answered calls.
 Enrolments = blocking fee paid or enrolled; "so far" counts the whole admissions season.</p>
+{f'<p style="color:#6b7280;font-size:12px">{NEXT}</p>' if NEXT else ""}
 <p>More detail is on the <a href="https://gemseducationindia.github.io/gems-team-productivity/" style="color:{colour}">team productivity dashboard</a>.</p>
 <p>Best regards,<br>Admissions Desk<br><span style="color:#6b7280">GEMS Education India</span></p></div>"""
     out = os.path.join(tempfile.gettempdir(), f"school-{key}.html")
     open(out, "w").write(html); print("wrote", out, "for", D, f"({nmem} counsellors, {T['dials']} calls)")
 
     if not SEND: continue
-    subject = f"{team['label']} Admissions: Daily Update, {DAY.day} {DAY.strftime('%b %Y')}"
+    subject = (f"{team['label']} Admissions: {t12(SLOT)} Progress, {DAY.day} {DAY.strftime('%b %Y')}" if SLOT
+               else f"{team['label']} Admissions: Daily Update, {DAY.day} {DAY.strftime('%b %Y')}")
     if TEST_TO: to, cc, subject = [TEST_TO], [], "TEST - " + subject
     else: to, cc = list(team["to"]), [e for e in team.get("cc", []) if e.lower() not in {t.lower() for t in team["to"]}]
     if not TEST_TO and not FORCE and get("Communication", ["name"], [["subject", "in", [subject, subject.replace("Admissions: Daily Update", "Admissions Team: Daily Calling Summary")]], ["sent_or_received", "=", "Sent"]]):

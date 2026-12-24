@@ -1,0 +1,29 @@
+# Per-school intraday progress emails (school_email.py --slot), Mon-Sat at 10:00, 11:00, 13:00, 15:00, 16:00 IST (Jay, 24 Dec 2026).
+# Same email as the 7:35 pm school email, with the day so far. Started on time by the CRM Server Script
+# "GEMS start school intraday emails (10, 11, 1, 3, 4)" (workflow_dispatch). GitHub's own schedule below is only a backup (it can
+# run late): each slot is sent once per school (subject check in the CRM) and only within 90 minutes of the slot.
+# Recipients live in the private CRM file /private/files/school_intraday_teams.json (not in this public repo).
+name: School intraday emails
+on:
+  workflow_dispatch:
+    inputs:
+      slot: {description: "Slot HH:MM IST (10:00, 11:00, 13:00, 15:00, 16:00) or auto", required: false, default: "auto"}
+      test_to: {description: "TEST: send every school's email only to this address (no CC, TEST subject)", required: false, default: ""}
+  schedule:
+    - cron: "40 4,5,7,9,10 * * 1-6"    # 10:10, 11:10, 13:10, 15:10, 16:10 IST backups
+    - cron: "10 5,6,8,10,11 * * 1-6"   # 10:40, 11:40, 13:40, 15:40, 16:40 IST backups
+concurrency: {group: school-intraday-email, cancel-in-progress: false}
+permissions: {contents: read}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python school_email.py --slot "${SLOT:-auto}" --send ${TEST_TO:+--test-to "$TEST_TO"}
+        env:
+          SLOT: ${{ inputs.slot }}
+          TEST_TO: ${{ inputs.test_to }}
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
