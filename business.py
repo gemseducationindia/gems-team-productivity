@@ -138,13 +138,13 @@ for k, v in ESTIMATES.items(): fees.setdefault(k, v)
 
 deals = []
 for d in get("CRM Deal", ["name", "territory", "grade_applied", "admission_type", "status", "is_duplicate", "creation",
-                          "blocking_fee_paid_on", "enrolled_on", "student_name", "lead_name", "lost_notes"],
+                          "blocking_fee_paid_on", "enrolled_on", "student_name", "lead_name", "lost_notes", "curriculum"],
              [["status", "in", ["Blocking Fee Paid", "Enrolled"]]]):
     if not d["territory"]: sys.exit(f"{d['name']} is a new admission with no campus")
     if d["is_duplicate"] or d["territory"] in EXCLUDED or has_test(d["name"], d["student_name"], d["lead_name"], d["lost_notes"]): continue
     deals.append([d["territory"], d["grade_applied"] or "Not set", d["admission_type"] or "Normal",
                   day(d["blocking_fee_paid_on"] or d["enrolled_on"] or d["creation"]), fees.get(d["name"], [[0, 0] for _ in FEES])]
-                 + ([1] if d["name"] in estimated else []))   # 6th item 1 = fees are an estimate
+                 + [1 if d["name"] in estimated else 0, d["curriculum"] or "Not set"])   # 1 = fees are an estimate; board (curriculum)
 
 wait = [[d["territory"], d["grade_applied"] or "Not set", day(d["application_submitted_on"] or d["application_fee_paid_on"] or d["creation"])]
         for d in all_deals if (d["application_submitted_on"] or d["application_fee_paid_on"] or d["status"] in APPLIED) and d["status"] not in DONE
@@ -154,13 +154,15 @@ wait = [[d["territory"], d["grade_applied"] or "Not set", day(d["application_sub
 campuses = sorted({r[0] for r in caps} | {r[0] for r in leads} | {r[0] for r in deals} | {r[0] for r in wait})
 GRADES = ["Pre-Kindergarten", "Nursery", "Junior KG", "Senior KG"] + [f"Grade {n}" for n in range(1, 13)] + ["Not set"]
 grades = GRADES + sorted({r[1] for r in leads + deals + wait} - set(GRADES))
-ci, gi = campuses.index, grades.index
+BOARDS = ["CBSE", "ICSE", "Cambridge IGCSE", "IB", "Montessori"]
+boards = [b for b in BOARDS if any(r[-1] == b for r in deals)] + sorted({r[-1] for r in deals} - set(BOARDS) - {"Not set"}) + ["Not set"]
+ci, gi, bi = campuses.index, grades.index, boards.index
 now = datetime.now(IST)
-out = {"generated": now.strftime("%Y-%m-%dT%H:%M"), "today": now.strftime("%Y-%m-%d"), "campuses": campuses, "grades": grades, "fees": FEES,
+out = {"generated": now.strftime("%Y-%m-%dT%H:%M"), "today": now.strftime("%Y-%m-%d"), "campuses": campuses, "grades": grades, "fees": FEES, "boards": boards,
        "cap": [[ci(t), gi(g), c, e] for t, g, c, e in caps],
        "leads": [[ci(t), gi(g), a, b, c, p] for t, g, a, b, c, p in leads],
        "wait": [[ci(t), gi(g), d] for t, g, d in wait],
-       "deals": [[ci(t), gi(g), *r] for t, g, *r in deals]}
+       "deals": [[ci(t), gi(g), *r[:-1], bi(r[-1])] for t, g, *r in deals]}   # last item = index into boards
 # 2027-28 admission targets (targets.json): annual target per campus + monthly phasing; edit that file to change them
 T = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "targets.json")))
 if sum(T["phasing"].values()) != 100: sys.exit("targets.json: phasing must add to 100")
