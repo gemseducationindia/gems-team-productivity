@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Predictive admissions model · GEMS</title>
+<link rel="icon" href="../favicon.png">
+<style>
+/* Same look as the Productivity & Business Dashboard: flat, white cards, thin borders, GEMS navy, cyan highlights. */
+:root {
+  --navy: #041E42; --cyan: #00A3E0; --cyan-ink: #0077A8; --tint: #E8F6FC; --tint-2: #BFE6F6;
+  --bg: #FFFFFF; --soft: #F5F5F7; --line: #E5E5EA; --line-2: #D2D2D7;
+  --ink: #1D1D1F; --ink-2: #424245; --muted: #6E6E73; --faint: #A1A1A6;
+  --good: #1F7A4D; --bad: #C4302B; --warm: #D9822B; --radius: 14px; color-scheme: light;
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 14px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+button, select { font: inherit; color: inherit; }
+a { color: var(--cyan-ink); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 900px) { .wrap { padding: 0 32px; } }
+#gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.signin { width: 100%; max-width: 360px; display: grid; gap: 18px; text-align: center; }
+.signin h1 { font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; margin: 0; }
+.signin p { margin: -6px 0 0; color: var(--muted); }
+.fields { display: grid; border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; text-align: left; }
+.fields input { font: inherit; font-size: 16px; border: 0; padding: 13px 14px; outline: none; }
+.fields input + input { border-top: 1px solid var(--line); }
+.btn { border: 0; background: var(--navy); color: #fff; border-radius: 980px; padding: 11px 20px; font-size: 15px; font-weight: 500; cursor: pointer; }
+.err { color: var(--bad); font-size: 13px; min-height: 1.2em; margin: 0; }
+.logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: var(--navy); white-space: nowrap; justify-self: center; }
+.logo img { width: 28px; height: 28px; }
+.top { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.92); border-bottom: 1px solid var(--line); }
+.nav { height: 52px; display: flex; align-items: center; gap: 14px; }
+.nav .who { margin-left: auto; font-size: 13px; color: var(--muted); display: flex; gap: 14px; align-items: center; white-space: nowrap; }
+.linkbtn { border: 0; background: none; color: var(--cyan-ink); cursor: pointer; font-size: 13px; padding: 0; }
+h1.title { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 26px 0 2px; }
+.sub { color: var(--muted); margin: 0 0 18px; }
+h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; margin: 34px 0 4px; }
+h2 + .sub { margin-bottom: 12px; }
+.card { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 16px 18px; }
+.grid { display: grid; gap: 12px; }
+@media (min-width: 900px) { .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: 1fr 1fr; } .g4 { grid-template-columns: repeat(4, 1fr); } .g5 { grid-template-columns: repeat(5, 1fr); } }
+.k .l { font-size: 12px; color: var(--muted); }
+.k .v { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.k .s { font-size: 12px; color: var(--muted); }
+.hero { display: grid; gap: 14px; }
+@media (min-width: 900px) { .hero { grid-template-columns: 1.1fr 1.9fr; align-items: center; } }
+.hero .big { font-size: 54px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--navy); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 980px; background: var(--soft); color: var(--ink-2); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.c-now { background: var(--navy); } .c-pipe { background: var(--cyan); } .c-fut { background: var(--tint-2); }
+.stack { display: flex; height: 22px; gap: 2px; border-radius: 4px; overflow: hidden; background: var(--soft); position: relative; }
+.stack span { display: block; height: 100%; }
+.track { position: relative; }
+.tmark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--bad); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.tot td { font-weight: 600; background: var(--soft); }
+.scroll { overflow-x: auto; }
+.bad { color: var(--bad); } .good { color: var(--good); } .muted { color: var(--muted); }
+.lift { display: grid; grid-template-columns: minmax(130px, 1.3fr) 2fr 52px; gap: 8px; align-items: center; font-size: 13px; padding: 4px 0; }
+.lift .bar { position: relative; height: 12px; }
+.lift .bar .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+.lift .bar .f { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.lift .bar .up { background: var(--navy); } .lift .bar .dn { background: var(--warm); }
+.lift .x { text-align: right; font-variant-numeric: tabular-nums; }
+.grp { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); margin: 10px 0 2px; }
+ul.read { margin: 0; padding-left: 18px; } ul.read li { margin: 5px 0; }
+.funnel { display: grid; gap: 6px; }
+.fstep { display: grid; grid-template-columns: 130px 1fr 70px; gap: 10px; align-items: center; }
+.fstep .b { height: 26px; background: var(--navy); border-radius: 4px; }
+.fconv { font-size: 12px; color: var(--muted); padding-left: 140px; }
+.seg { display: inline-flex; padding: 3px; background: var(--soft); border-radius: 980px; gap: 2px; }
+.seg button { border: 0; background: transparent; height: 26px; padding: 0 11px; border-radius: 980px; font-size: 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 1px var(--line-2); font-weight: 500; }
+select { border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 8px; background: #fff; font-size: 13px; }
+details { margin: 30px 0 50px; color: var(--ink-2); }
+details summary { cursor: pointer; font-weight: 500; }
+details li { margin: 4px 0; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 980px; background: var(--soft); }
+.p-hi { background: var(--tint); color: var(--cyan-ink); } .p-lo { background: #FBEAEA; color: var(--bad); }
+.tabs { display: flex; gap: 4px; margin-left: 10px; overflow-x: auto; }
+.tab { border: 0; background: transparent; padding: 6px 12px; border-radius: 980px; font-size: 13px; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.tab:hover { background: var(--soft); }
+.tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+.stamp { color: var(--muted); font-size: 12px; margin: 12px 0 10px; }
+.ct { font-weight: 600; font-size: 14px; margin: 0 0 8px; }
+.sec { font-weight: 600; font-size: 15px; margin: 16px 0 8px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ins-grid { display: grid; gap: 10px; margin-top: 10px; }
+@media (min-width: 900px) { .ins-grid { grid-template-columns: repeat(3, 1fr); } }
+.camp-grid { display: grid; gap: 10px; }
+@media (min-width: 700px) { .camp-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .camp-grid { grid-template-columns: repeat(3, 1fr); } }
+.cc-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+ul.read.sm { font-size: 13px; } ul.read.sm li { margin: 3px 0; }
+.ins-grid ul.read { font-size: 13px; padding-left: 16px; } .ins-grid ul.read li { margin: 4px 0; }
+.todo { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tchip { border: 1px solid var(--line-2); background: #fff; border-radius: 980px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+.tchip:hover { border-color: var(--cyan); }
+.two { display: grid; gap: 12px; }
+@media (min-width: 1000px) { .two { grid-template-columns: 1.35fr 1fr; align-items: start; } }
+.pick { cursor: pointer; } .pick:hover td { background: var(--soft); } .pick.on td { background: var(--tint); font-weight: 500; }
+.dcard { max-height: calc(100vh - 300px); overflow: auto; }
+.tbox { max-height: calc(100vh - 200px); overflow: auto; }
+.tbox thead th { position: sticky; top: 0; background: #fff; }
+.card.hero { padding: 14px 18px; }
+.hero .big { font-size: 44px; }
+.fstep { grid-template-columns: 110px 1fr 56px 40px !important; }
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <form class="signin" id="signin">
+    <span class="logo"><img src="../logo.png" alt="GEMS">GEMS Education</span>
+    <h1>Predictive admissions model</h1>
+    <p>Sign in with your dashboard login.</p>
+    <div class="fields">
+      <input id="user" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <input id="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+    </div>
+    <button class="btn" id="go" type="submit">Sign in</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div class="top"><div class="wrap"><nav class="nav">
+    <span class="logo"><img src="../logo.png" alt="GEMS">Predictive model</span>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="who"><span id="whoName"></span><button class="linkbtn" id="signout">Sign out</button></div>
+  </nav></div></div>
+  <main class="wrap" id="page"></main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k === "style") e.style.cssText = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+    return e;
+  }
+
+  // ---------- sign in: the dashboard's own session (same site), so a signed-in dashboard user lands here signed in ----------
+  const SESSION = "gems-productivity-session";
+  const store = { get() { try { return JSON.parse(localStorage.getItem(SESSION)); } catch (e) { return null; } },
+                  set(v) { try { localStorage.setItem(SESSION, JSON.stringify(v)); } catch (e) {} } };
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const toB64 = (u) => { const a = new Uint8Array(u); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const uidOf = async (n) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gems-productivity:" + n.trim().toLowerCase()))).slice(0, 32);
+  const users = async () => (await fetch("../users.json", { cache: "no-store" })).json();
+  async function derive(entry, pass) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]);
+    return crypto.subtle.deriveBits({ name: "PBKDF2", salt: b64(entry.salt), iterations: entry.iter, hash: "SHA-256" }, base, 256);
+  }
+  async function unlock(entry, raw) {
+    const kek = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const kb = b64(entry.key);
+    const inner = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: kb.slice(0, 12) }, kek, kb.slice(12))));
+    if (!entry.predict) return { denied: true, user: inner.name };
+    const pk = await crypto.subtle.importKey("pkcs8", b64(inner.pk), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["decrypt"]);
+    const b = new Uint8Array(await (await fetch(entry.file + "?t=" + Date.now(), { cache: "no-store" })).arrayBuffer());
+    const k = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, b.slice(0, 256)), "AES-GCM", false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(256, 268) }, k, b.slice(268));
+    const data = JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    data.user = inner.name;
+    return data;
+  }
+  const gate = () => { $("#gate").hidden = false; $("#app").hidden = true; $("#user").focus(); };
+  $("#signin").addEventListener("submit", async (e) => {
+    e.preventDefault(); $("#err").textContent = ""; $("#go").disabled = true;
+    try {
+      const u = await uidOf($("#user").value), entry = (await users())[u];
+      if (!entry) throw 0;
+      const raw = await derive(entry, $("#pass").value);
+      const d = await unlock(entry, raw);
+      store.set({ u, k: toB64(raw) }); $("#pass").value = ""; boot(d);
+    } catch (err) { $("#err").textContent = "That username and password didn't match."; }
+    finally { $("#go").disabled = false; }
+  });
+  $("#signout").onclick = () => { try { localStorage.removeItem(SESSION); } catch (e) {} location.reload(); };
+  (async () => {
+    const s = store.get();
+    if (s && s.u && s.k) try { const entry = (await users())[s.u]; if (entry) return boot(await unlock(entry, b64(s.k))); } catch (e) {}
+    gate();
+  })();
+
+  // ---------- helpers ----------
+  const int = (n) => Math.round(n).toLocaleString("en-IN");
+  const one = (n) => (Math.round(n * 10) / 10).toLocaleString("en-IN");
+  const pc = (a, b) => (b ? Math.round(100 * a / b) + "%" : "–");
+  const pc1 = (x) => Math.round(100 * x) + "%";
+  const cr = (r) => r >= 1e7 ? "₹" + (r / 1e7).toFixed(2) + " cr" : "₹" + (r / 1e5).toFixed(1) + " L";
+  const dt = (s) => new Date(s.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const dday = (s) => new Date(s + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const NAMES = { campus: "Campus", channel: "Lead channel", grade: "Grade", speed: "Speed of first dial", connect: "First connect",
+    dials: "Dials in week 1", talk: "Talk time in week 1", arrival: "When the enquiry came in", sibling: "Sibling", repeat: "Repeat enquiry",
+    lead_time: "Days between booking and visit", vday: "Visit day", remind: "Reminder call before visit", outcome: "Visit outcome noted", follow: "Follow-up after visit" };
+  const STAGE = { book: "Enquiry → visit booked", show: "Visit booked → family turns up", admit: "Visit done → admission" };
+
+
+  const TABS = [["insights", "Insights"], ["campuses", "Campuses"], ["forecast", "Forecast & funnel"], ["drivers", "What works"], ["leads", "Leads to call"]];
+  let TAB = (location.hash.slice(1) && TABS.some(([k]) => k === location.hash.slice(1))) ? location.hash.slice(1) : "insights";
+
+  function boot(P) {
+    if (P.denied) { location.replace("../"); return; }   // not an admin: straight back to the dashboard, nothing shown (Jay, 18 Dec)
+    $("#gate").hidden = true; $("#app").hidden = false;
+    $("#whoName").textContent = P.user || "";
+    const tabs = $("#tabs");
+    const draw = () => {
+      tabs.replaceChildren(...TABS.map(([k, l]) => h("button", { class: "tab", "aria-selected": String(TAB === k), onclick: () => { TAB = k; history.replaceState(null, "", "#" + k); draw(); }, text: l })));
+      const page = $("#page"); page.replaceChildren(h("p", { class: "stamp", text: `Live CRM, retrained every refresh · updated ${dt(P.generated.replace("T", " "))} · forecast to ${dday(P.season_end)}` }));
+      ({ insights, campuses, forecast, drivers, leads })[TAB](P, page);
+      window.scrollTo(0, 0);
+    };
+    REDRAW = draw; draw();
+  }
+  let REDRAW = () => {};
+
+  // ---------- tab 1: insights ----------
+  function hero(P) {
+    const G = P.group, Q = P.quality, max = Math.max(G.target, G.hi);
+    const seg = (v, c, t) => h("span", { class: c, style: `width:${100 * v / max}%`, title: t });
+    return h("div", { class: "card hero" },
+      h("div", null, h("div", { class: "muted", text: "Admissions forecast at today's pace" }),
+        h("div", { class: "big", text: int(G.total) }),
+        h("div", { class: "muted" }, `range ${int(G.lo)}–${int(G.hi)} · target ${int(G.target)} · `, h("b", { class: "bad", text: pc(G.total, G.target) }))),
+      h("div", null,
+        h("div", { class: "legend" }, h("span", null, h("i", { class: "c-now" }), `Admitted ${int(G.now)}`), h("span", null, h("i", { class: "c-pipe" }), `Open leads +${int(G.pipe)}`),
+          h("span", null, h("i", { class: "c-fut" }), `Enquiries still to come +${int(G.future)}`), h("span", null, h("i", { style: "background:var(--bad);width:2px" }), "Target")),
+        h("div", { class: "track" }, h("div", { class: "stack" }, seg(G.now, "c-now", `Admitted ${int(G.now)}`), seg(G.pipe, "c-pipe", `Open leads ${one(G.pipe)}`), seg(G.future, "c-fut", `Future enquiries ${one(G.future)}`)),
+          h("div", { class: "tmark", style: `left:${100 * G.target / max}%` })),
+        h("div", { class: "chips" }, h("span", { class: "chip", text: `Gap ${int(G.target - G.total)}` }), h("span", { class: "chip", text: `${one(G.weeks_left)} weeks left` }),
+          h("span", { class: "chip", text: `Needs ${int((G.target - G.now) / Math.max(1, G.weeks_left))}/week vs ~${int((G.total - G.now) / Math.max(1, G.weeks_left))}/week now` }),
+          ...["book", "show", "admit"].map((k) => h("span", { class: "chip", title: STAGE[k], text: `${{ book: "Booking", show: "Show-up", admit: "Admission" }[k]} model ${Math.round(Q[k].auc * 100)}/100` })))));
+  }
+
+  function insights(P, page) {
+    page.append(hero(P));
+    const g = groupInsights(P);
+    page.append(h("div", { class: "ins-grid" },
+      ...g.map(([t, items]) => h("div", { class: "card" }, h("div", { class: "ct", text: t }), h("ul", { class: "read" }, ...items.map((x) => h("li", null, x)))))));
+  }
+
+  // ---------- tab 2: campuses: pick one on the left, its detail on the right ----------
+  let CAMP = null;
+  function campuses(P, page) {
+    const order = P.forecast.filter((x) => P.cstats[x.short]);
+    CAMP = CAMP || order[0].short;
+    const list = h("div", { class: "card clist" }), detail = h("div");
+    const draw = () => {
+      list.replaceChildren(h("table", null, h("thead", null, h("tr", null, ...["Campus", "Forecast", "Target", "%", "Weakest step"].map((t, i) => h("th", { class: i && i < 4 ? "n" : null, text: t })))),
+        h("tbody", null, ...order.map((x) => { const w = weakest(P, x.short); return h("tr", { class: "pick" + (x.short === CAMP ? " on" : ""), onclick: () => { CAMP = x.short; draw(); } },
+          h("td", { text: x.short }), h("td", { class: "n", text: int(x.total) }), h("td", { class: "n", text: x.target ? int(x.target) : "–" }),
+          h("td", { class: "n " + (x.target && x.total / x.target < 0.25 ? "bad" : ""), text: x.target ? pc(x.total, x.target) : "–" }), h("td", { class: "muted", text: w ? w[3] : "–" })); }))));
+      detail.replaceChildren(campusCard(P, CAMP));
+    };
+    draw();
+    page.append(h("div", { class: "two" }, list, detail));
+  }
+  function weakest(P, c) {
+    const F = P.funnel.campus[c] || {}, G = P.funnel.group;
+    const rates = [["book", F.booked / F.enq, G.booked / G.enq, "enquiry → booked"], ["attend", F.due >= 10 ? F.attended / F.due : null, G.attended / G.due, "booked → attended"], ["admit", F.done >= 10 ? F.admitted / F.done : null, G.admitted / G.done, "visit → admission"]];
+    const w = rates.filter((r) => r[1] != null).sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
+    return w && w[1] < w[2] ? w : null;
+  }
+
+  const W = (P) => Math.max(1, P.group.weeks_left);
+  function groupInsights(P) {
+    const G = P.group, F = P.funnel.group, C = Object.values(P.cstats);
+    const wavg = (k, wk = "enq") => { let a = 0, b = 0; for (const c of C) if (c[k] != null) { a += c[k] * c[wk]; b += c[wk]; } return b ? a / b : null; };
+    const sum = (k) => C.reduce((a, c) => a + (c[k] || 0), 0);
+    const lv = (k, f) => (P.drivers[k][f] || []).filter(([n, , c]) => c >= 25 && n !== "Other" && n !== "Not set");
+    const talk = lv("book", "talk").find(([n]) => n.startsWith("2+")), rem = lv("show", "remind").find(([n]) => n.startsWith("Reminder"));
+    const lt = lv("show", "lead_time"), lt8 = lt.find(([n]) => n.startsWith("8+")), lt2 = lt.find(([n]) => n.startsWith("1-2"));
+    const ch = lv("admit", "channel").sort((a, b) => b[1] - a[1]), out = lv("admit", "outcome"), und = out.find(([n]) => n === "Undecided"), vi = out.find(([n]) => n === "Very interested");
+    const fc = P.forecast.filter((x) => x.target).sort((a, b) => b.total / b.target - a.total / a.target);
+    const sc = P.scenarios.slice().sort((a, b) => b.add - a.add);
+    return [
+      ["Where we land", [
+        `${int(G.total)} admissions by ${dday(P.season_end)} (${G.lo}–${G.hi}), ${pc(G.total, G.target)} of ${int(G.target)}. To hit target we need ${int((G.target - G.now) / W(P))} a week; we are making about ${int((G.total - G.now) / W(P))}.`,
+        `Closest to target: ${fc.slice(0, 2).map((x) => `${x.short} ${pc(x.total, x.target)}`).join(", ")}. Furthest: ${fc.slice(-3).map((x) => `${x.short} ${pc(x.total, x.target)}`).join(", ")}.`,
+        `${int(G.pipe)} of the forecast sits in leads already in the CRM, ${int(G.future)} must still come in. ${pc(G.future, G.total - G.now)} of what is left depends on new enquiries at today's rate.`]],
+      ["Where families drop out", [
+        `${pc(F.booked, F.enq)} of enquiries book a visit, ${pc(F.done, F.booked)} of bookings attend, ${pc(F.applied, F.done)} of visits apply, ${pc(F.admitted, F.applied)} of applications admit.`,
+        `Biggest leak is before the campus: ${int(F.enq - F.booked)} enquiries never booked, and only ${pc(F.attended, F.due)} of bookings made ahead turn up.`,
+        `${int(F.stale)} past visits were never marked; ${int(sum("missed"))} families missed a visit in the last 60 days and are still open to re-book.`]],
+      ["What the calls tell us", [
+        `Median first dial is ${hrs(wavg("first_med"))} after the enquiry; only ${pc1(wavg("within1h"))} are dialled within the first hour.`,
+        talk ? `A real conversation is the strongest pre-visit lever: 2+ minutes in week 1 books visits ${talk[1].toFixed(1)}× the average, but only ${pc1(wavg("talk2"))} of enquiries get one.` : null,
+        `Dialling faster on its own does not lift bookings in this data; what lifts them is getting through (${pc1(wavg("conn3"))} connect in 3 days) and talking long enough to book.`,
+        `${int(sum("untouched"))} open enquiries were never dialled.`].filter(Boolean)],
+      ["Getting families to turn up", [
+        lt2 && lt8 ? `Book close: 1-2 days ahead shows ${lt2[1].toFixed(2)}×, 8+ days ahead only ${lt8[1].toFixed(2)}×. ${pc1(wavg("ahead8", "due"))} of bookings are 8+ days out.` : null,
+        rem ? `A connected reminder call in the 48 hours before is ${rem[1].toFixed(2)}×; only ${pc1(wavg("remind", "due"))} of bookings got one.` : null,
+        `Show-up of bookings made ahead: ${C.filter((c) => c.due >= 15).sort((a, b) => b.show - a.show).map((c) => `${shortOf(P, c)} ${pc1(c.show)}`).join(", ")}.`].filter(Boolean)],
+      ["After the visit", [
+        ch.length > 1 ? `Walk-ins and referrals convert best; paid digital converts worst after a visit (${ch.map(([n, x]) => `${n} ${x.toFixed(2)}×`).join(", ")}).` : null,
+        und && vi ? `Outcome noted at the visit predicts admission: Very interested ${vi[1].toFixed(2)}×, Undecided ${und[1].toFixed(2)}×. ${int(sum("undecided"))} visited families are still open.` : null,
+        `Only ${pc1(wavg("follow", "enq"))} of visited families get a connected follow-up call within 3 days.`].filter(Boolean)],
+      ["Biggest moves available", sc.map((s) => `${s.title}: +${one(s.add)} admissions (${cr(s.rev)}).`).concat([`Even all of these together close under ${pc(sc.reduce((a, s) => a + s.add, 0), G.target - G.total)} of the gap: lead volume per campus has to rise too.`])],
+    ];
+  }
+  const hrs = (m) => m == null ? "–" : m < 60 ? Math.round(m) + " min" : (m / 60).toFixed(1) + " h";
+  const shortOf = (P, c) => Object.keys(P.cstats).find((k) => P.cstats[k] === c);
+
+  function campusCard(P, c) {
+    const s = P.cstats[c], f = P.forecast.find((x) => x.short === c), F = P.funnel.campus[c] || {}, G = P.funnel.group;
+    const weak = weakest(P, c);
+    const chs = s.ch.filter((x) => x[1] >= 15);
+    const best = chs.filter((x) => x[4] > 0).sort((a, b) => b[4] / b[1] - a[4] / a[1])[0];
+    const dead = chs.filter((x) => x[4] === 0 && x[1] >= 40).sort((a, b) => b[1] - a[1])[0];
+    const need = f.target ? (f.target - f.now) / W(P) : null;
+    const bullets = [
+      f.target ? `Forecast ${int(f.total)} (${f.lo}–${f.hi}) vs ${int(f.target)}: needs ${int(need)}/week, pace ~${one((f.total - f.now) / W(P))}/week.` : `Forecast ${int(f.total)}.`,
+      weak ? `Weakest step: ${weak[3]} at ${pc1(weak[1])} vs group ${pc1(weak[2])}.` : `Every funnel step is at or above the group average.`,
+      `Funnel: ${int(F.enq)} enquiries → ${int(F.booked)} booked → ${int(F.done)} visited → ${int(F.applied)} applied → ${int(F.admitted)} admitted.`,
+      `First dial ${hrs(s.first_med)} after enquiry; ${pc1(s.talk2)} get a 2+ min talk in week 1.`,
+      s.due >= 10 ? `Show-up ${pc1(s.show)} of ${s.due} bookings; reminder call on ${pc1(s.remind)}, ${pc1(s.ahead8)} booked 8+ days out.` : `Too few marked visits to judge show-up.`,
+      s.stale ? `${s.stale} past visits never marked.` : null,
+      best ? `Best channel: ${best[0]} (${best[4]} admissions from ${best[1]} enquiries).` : null,
+      dead ? `${dead[0]}: ${int(dead[1])} enquiries, 0 admissions so far.` : null,
+    ].filter(Boolean);
+    const todo = [[s.missed, "missed visits to re-book"], [s.undecided, "visited, still open"], [s.untouched, "never dialled"], [s.apps, "applications to close"]].filter(([n]) => n > 0);
+    const chT = h("table", { style: "margin-top:10px" }, h("thead", null, h("tr", null, ...["Channel", "Enquiries", "Booked", "Visited", "Admitted"].map((t, i) => h("th", { class: i ? "n" : null, text: t })))),
+      h("tbody", null, ...s.ch.filter((x) => x[1] >= 5).map((x) => h("tr", null, h("td", { text: x[0] }), h("td", { class: "n", text: int(x[1]) }), h("td", { class: "n", text: `${int(x[2])} (${pc(x[2], x[1])})` }),
+        h("td", { class: "n", text: `${int(x[3])} (${pc(x[3], x[1])})` }), h("td", { class: "n" + (x[4] === 0 && x[1] >= 40 ? " bad" : ""), text: `${int(x[4])} (${pc(x[4], x[1])})` })))));
+    return h("div", { class: "card cc" },
+      h("div", { class: "cc-h" }, h("b", { text: c }), f.target ? h("span", { class: "pill " + (f.total / f.target < 0.25 ? "p-lo" : "p-hi"), text: pc(f.total, f.target) + " of target" }) : null),
+      h("ul", { class: "read sm" }, ...bullets.map((b) => h("li", null, b))),
+      todo.length ? h("div", { class: "todo" }, ...todo.map(([n, l]) => h("button", { class: "tchip", title: "Open in Leads to call", onclick: () => { LEADF = { campus: c }; TAB = "leads"; history.replaceState(null, "", "#leads"); REDRAW(); } }, h("b", { text: int(n) }), " " + l))) : null, chT);
+  }
+
+  // ---------- tab 3: forecast & funnel ----------
+  function forecast(P, page) {
+    const cmax = Math.max(...P.forecast.map((x) => Math.max(x.target || 0, x.hi)));
+    const ft = h("table", null, h("thead", null, h("tr", null, ...["Campus", "Admitted", "Open leads", "Future", "Forecast", "Range", "Target", "%", ""].map((t, i) => h("th", { class: i && i < 8 ? "n" : null, text: t })))),
+      h("tbody", null, ...P.forecast.map((x) => h("tr", null, h("td", { text: x.short }), h("td", { class: "n", text: int(x.now) }), h("td", { class: "n", text: "+" + one(x.pipe) }),
+        h("td", { class: "n", title: `${one(x.wk)} enquiries a week, ${(x.p_new * 100).toFixed(1)}% chance each`, text: "+" + one(x.future) }), h("td", { class: "n" }, h("b", { text: int(x.total) })),
+        h("td", { class: "n muted", text: `${x.lo}–${x.hi}` }), h("td", { class: "n", text: x.target ? int(x.target) : "–" }),
+        h("td", { class: "n " + (x.target && x.total / x.target < 0.5 ? "bad" : ""), text: x.target ? pc(x.total, x.target) : "–" }),
+        h("td", { style: "width:22%;min-width:120px" }, h("div", { class: "track" }, h("div", { class: "stack", style: "height:10px" },
+          h("span", { class: "c-now", style: `width:${100 * x.now / cmax}%` }), h("span", { class: "c-pipe", style: `width:${100 * x.pipe / cmax}%` }), h("span", { class: "c-fut", style: `width:${100 * x.future / cmax}%` })),
+          x.target ? h("div", { class: "tmark", style: `left:${100 * x.target / cmax}%` }) : null))))));
+    const F = P.funnel.group, V = F.v || {};
+    const steps = [["Enquiries", F.enq], ["Visits booked", F.booked], ["Visits attended", F.done], ["Applications", F.applied], ["Admissions", F.admitted]];
+    const fun = h("div", { class: "funnel" });
+    steps.forEach(([l, v], i) => fun.append(h("div", { class: "fstep" }, h("span", { text: l }), h("div", null, h("div", { class: "b", style: `width:${Math.max(0.6, 100 * v / F.enq)}%` })),
+      h("b", { style: "text-align:right", text: int(v) }), h("span", { class: "muted", style: "font-size:12px", text: i ? pc(v, steps[i - 1][1]) : "" }))));
+    page.append(h("div", { class: "two" },
+      h("div", { class: "card scroll" }, h("div", { class: "ct", text: "Forecast by campus" }), ft),
+      h("div", { class: "grid" },
+        h("div", { class: "card" }, h("div", { class: "ct", text: "Funnel since the season opened" }), fun),
+        h("div", { class: "card" }, h("div", { class: "ct", text: "Every GEMS Visit record" }),
+          h("table", null, h("tbody", null,
+            ...[["Marked Done", V.Done], ["Marked No Show", V["No Show"]], ["Cancelled", V.Cancelled]].map(([l, n]) => h("tr", null, h("td", { text: l }), h("td", { class: "n", text: int(n || 0) }))),
+            h("tr", null, h("td", { text: "Past bookings still Scheduled (never marked)" }), h("td", { class: "n bad", text: int(F.stale) })),
+            h("tr", { class: "tot" }, h("td", { text: "Bookings made ahead that turned up" }), h("td", { class: "n", text: pc(F.attended, F.due) }))))))));
+  }
+
+  // ---------- tab 3: what works ----------
+  function drivers(P, page) {
+    const Q = P.quality;
+    const sc = h("div", { class: "grid g4" }, ...P.scenarios.slice().sort((a, b) => b.add - a.add).map((s) => h("div", { class: "card k" }, h("div", { class: "v good", text: "+" + one(s.add) }),
+      h("div", { class: "s", text: `admissions · ${cr(s.rev)} · ${int(s.n)} families` }), h("p", { style: "margin:6px 0 0;font-size:13px", text: s.title }))));
+    const sel = h("div", { class: "seg" }), body = h("div", { class: "grid g3" });
+    const show = (mode) => {
+      sel.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === mode)));
+      body.replaceChildren(...["book", "show", "admit"].map((k) => h("div", { class: "card dcard" }, h("b", { text: STAGE[k] }), h("div", { class: "muted", style: "font-size:12px", text: `base rate ${pc1(Q[k].rate)} · ${int(Q[k].rows)} records` }),
+        ...Object.entries(P.drivers[k]).filter(([f]) => mode === "campus" ? f === "campus" : f !== "campus").map(([f, lv]) => [h("div", { class: "grp", text: NAMES[f] || f }),
+          ...lv.filter(([name, , n]) => n >= 15 && name !== "Other").sort((a, b) => b[1] - a[1]).map(([name, x, n]) => liftRow(name, x, n))]))));
+    };
+    for (const [m, l] of [["levers", "Levers"], ["campus", "Campuses"]]) sel.append(h("button", { "data-m": m, onclick: () => show(m), text: l }));
+    page.append(h("div", { class: "ct", text: "What would move the number (no extra media spend)" }), sc,
+      h("div", { class: "row", style: "margin:14px 0 8px" }, h("div", { class: "ct", style: "margin:0", text: "Factor effect vs the average family (patterns, not proof of cause)" }), sel), body);
+    show("levers");
+  }
+
+  // ---------- tab 5: leads to call ----------
+  let LEADF = {};
+  function leads(P, page) {
+    const camps = [...new Set(P.actions.map((a) => a.campus))].sort();
+    const stages = ["Application", "Visited", "Visit booked", "Visit missed", "Enquiry"].filter((s) => P.actions.some((a) => a.stage === s));
+    const pickA = h("select", null, h("option", { value: "", text: "All campuses" }), ...camps.map((c) => h("option", { value: c, text: c, selected: LEADF.campus === c })));
+    const pickS = h("select", null, h("option", { value: "", text: "All stages" }), ...stages.map((c) => h("option", { value: c, text: c })));
+    const mode = h("div", { class: "seg" }); let M = "call";
+    const box = h("div", { class: "tbox" });
+    const draw = () => {
+      mode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === M)));
+      pickS.hidden = M !== "call";
+      if (M === "call") {
+        const rows = P.actions.filter((a) => (!pickA.value || a.campus === pickA.value) && (!pickS.value || a.stage === pickS.value)).slice(0, 150);
+        box.replaceChildren(h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Stage", "Channel", "Days old", "Chance", "Next step"].map((t, i) => h("th", { class: i === 4 || i === 5 ? "n" : null, text: t })))),
+          h("tbody", null, ...rows.map((a) => h("tr", null, h("td", null, h("a", { href: a.url, target: "_blank", rel: "noopener", text: a.id })), h("td", { text: a.campus }), h("td", { text: a.stage }), h("td", { text: a.ch }),
+            h("td", { class: "n", text: a.age }), h("td", { class: "n" }, h("span", { class: "pill " + (a.p >= 0.4 ? "p-hi" : ""), text: pc1(a.p) })), h("td", { text: a.act }))))));
+      } else {
+        const rows = P.risk.filter((r) => !pickA.value || r.campus === pickA.value);
+        box.replaceChildren(rows.length ? h("table", null, h("thead", null, h("tr", null, ...["Lead", "Campus", "Visit", "Channel", "Chance they turn up"].map((t, i) => h("th", { class: i === 4 ? "n" : null, text: t })))),
+          h("tbody", null, ...rows.map((r) => h("tr", null, h("td", null, h("a", { href: r.url, target: "_blank", rel: "noopener", text: r.id })), h("td", { text: r.campus }), h("td", { text: r.when }), h("td", { text: r.ch }),
+            h("td", { class: "n" }, h("span", { class: "pill " + (r.show < 0.3 ? "p-lo" : ""), text: pc1(r.show) })))))) : h("p", { class: "muted", text: "No visits in the next 7 days." }));
+      }
+    };
+    for (const [m, l] of [["call", "Who to call first"], ["risk", "Visits at risk (next 7 days)"]]) mode.append(h("button", { "data-m": m, onclick: () => { M = m; draw(); }, text: l }));
+    pickA.onchange = pickS.onchange = draw;
+    page.append(h("div", { class: "card" }, h("div", { class: "row", style: "margin-bottom:10px" }, mode, pickA, pickS,
+      h("span", { class: "muted", style: "font-size:12px;margin-left:auto", text: "Ranked by chance of admission · opens the lead in the CRM" })), box));
+    draw(); LEADF = {};
+  }
+
+  function liftRow(name, x, n) {
+    const w = Math.min(50, Math.abs(Math.log2(x)) * 25);
+    return h("div", { class: "lift", title: `${n} records` }, h("span", { text: name }),
+      h("div", { class: "bar" }, h("div", { class: "mid" }), h("div", { class: "f " + (x >= 1 ? "up" : "dn"), style: x >= 1 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%` })),
+      h("span", { class: "x " + (x >= 1.15 ? "good" : x <= 0.85 ? "bad" : "muted"), text: x.toFixed(2) + "×" }));
+  }
+
+})();
+</script>
+</body>
+</html>
