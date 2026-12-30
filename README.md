@@ -35,7 +35,7 @@ sign-in. It is linked from nowhere (no dashboard or Reports Hub link, Jay 18 Dec
 A central desk counsellor gets their own login with only their own Central desk row (opening on Today) and their own calls in
 the Call audit tab:
 
-    python logins.py counsellor "Arya" "name@gemsedu.in" --password "..."
+    python logins.py counsellor "Name" "name@gemsedu.in" --password "..."
 
 The CRM email is stored only as a hash. The shared central desk login (`python logins.py add "Centraldesk" central`) sees the
 Central desk tab for the whole desk, opening on Today, and no Call audit tab. The Call audit tab for a new login appears after the next call audit publish.

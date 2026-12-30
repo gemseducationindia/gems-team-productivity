@@ -3,7 +3,7 @@
 # Started on time by the CRM's own scheduler (Server Script "GEMS start sheet sync + clean-up (IST :26)", cron) via
 # workflow_dispatch: GitHub's own schedule runs up to hours late, so there is no schedule here.
 # The scripts hold parent data rules and are NOT kept in this public repo: they are downloaded from the CRM (private files),
-# checked against pinned md5s, and run. The log shows only counts and CRM lead IDs, never names or phones.
+# checked against pinned md5s, and run. The log is public: counts only, never names, phones or lead IDs (the CRM has those).
 # Shares the sheet-sync concurrency group so it never overlaps the :56 run. Needs secret CRM_TOKEN ("key:secret").
 name: Sheet to CRM sync + clean-up (:26)
 on:
@@ -42,14 +42,14 @@ jobs:
           set -e
           echo "== Sync"
           grep -E '^NEW \(' /tmp/out.txt || true
-          grep -oE '^CREATED CRM-LEAD-[0-9-]+' /tmp/out.txt || true
+          echo "Created: $(grep -cE '^CREATED CRM-LEAD-' /tmp/out.txt || true)"
           fails=$(grep -cE '^(FAIL|NOTE FAIL) ' /tmp/out.txt || true)
           echo "Failures: $fails"
           echo "== Repeat clean-up"
-          # IDs only: lines look like "DUPLICATE: CRM-LEAD-x (names...) vs older CRM-LEAD-y (...)"
-          sed -nE 's/^(DUPLICATE|SIBLING -> same counsellor|REPORT [a-z ]+):.*(CRM-LEAD-[0-9-]+) \(.* vs older (CRM-LEAD-[0-9-]+) .*/\1: \2 vs older \3/p' /tmp/clean.txt || true
+          # counts only: lines look like "DUPLICATE: CRM-LEAD-x (names...) vs older CRM-LEAD-y (...)"
+          sed -nE 's/^(DUPLICATE|SIBLING -> same counsellor|REPORT [a-z ]+):.*CRM-LEAD-[0-9-]+ \(.* vs older CRM-LEAD-[0-9-]+ .*/\1/p' /tmp/clean.txt | sort | uniq -c || true
           grep -E '^checked [0-9]+ new leads' /tmp/clean.txt | sed -E 's/ since .*//' || true
           bad=0
-          if [ "$rc" -ne 0 ]; then echo "Sync exited $rc:"; tail -3 /tmp/out.txt | grep -oE '^(ERROR|[A-Za-z.]*Error)[^|]{0,120}' || true; bad=1; fi
-          if [ "$rc2" -ne 0 ]; then echo "Clean-up exited $rc2:"; tail -3 /tmp/clean.txt | grep -oE '^[A-Za-z.]*Error[^|]{0,120}' || true; bad=1; fi
+          if [ "$rc" -ne 0 ]; then echo "Sync exited $rc:"; tail -3 /tmp/out.txt | grep -oE '^(ERROR|[A-Za-z.]*Error)[^|]{0,120}' | sed -E 's/CRM-LEAD-[0-9-]+/<lead>/g' || true; bad=1; fi
+          if [ "$rc2" -ne 0 ]; then echo "Clean-up exited $rc2:"; tail -3 /tmp/clean.txt | grep -oE '^[A-Za-z.]*Error[^|]{0,120}' | sed -E 's/CRM-LEAD-[0-9-]+/<lead>/g' || true; bad=1; fi
           if [ "$fails" -ne 0 ] || [ "$bad" -ne 0 ]; then exit 1; fi

@@ -120,33 +120,35 @@ if SEND:
     if not FORCE and t["dials"] == 0 and not vb["team"] and not vd["team"]:
         # an all-zero day means a holiday, a broken data pull or a wrong date: never mail zeros to the team
         print(f"::warning::No calls or visits for {D}, not sending an all-zero email"); sys.exit(0)
-    to = os.environ.get("TT_TO", "")
-    if not to: sys.exit("TT_TO is not set")
+    # Every address comes from a secret: this repo and its run logs are public, so never print an address here.
+    # On GitHub a missing list stops the email, or people taken off it would get it again. For "nobody", set the secret to: none
+    for k in ("TT_TO", "TT_CC_EXTRA", "TT_CC_EXCLUDE", "TT_EXCLUDE") if os.environ.get("GITHUB_ACTIONS") else ("TT_TO",):
+        if not os.environ.get(k, "").strip(): sys.exit(f"{k} is not set")
+    to = os.environ["TT_TO"]
     subject = f"Central Admissions Team: Daily Summary, {DAY.day} {DAY.strftime('%b %Y')}"
     # send once a day at most: skip if today's email already exists in the CRM (another run or a manual send)
     if not FORCE and get("Communication", ["name"], [["subject", "=", subject], ["sent_or_received", "=", "Sent"]]):
         print("already sent today, skipping:", subject); sys.exit(0)
     # The CRM silently drops CC addresses of users whose "Send Notifications For Email Threads" is off (18 Nov: Jay's copy
     # was lost this way), but never drops To addresses. So any such CC address is moved to To.
-    # TT_CC_EXTRA (set in the workflow file) adds CC addresses without changing the TT_CC secret
-    # TT_CC_EXCLUDE (workflow file) takes addresses off without editing the secret (Jay, 15 Dec 2026: himself)
-    # TT_EXCLUDE (workflow file) takes addresses off To as well (Jay, 17 Dec 2026: Komal, Ritu, Minakshi)
+    # TT_CC_EXTRA (secret) adds CC addresses without changing the TT_CC secret
+    # TT_CC_EXCLUDE (secret) takes addresses off the CC, TT_EXCLUDE (secret) off To as well
     drop = {e.strip().lower() for e in (os.environ.get("TT_CC_EXCLUDE", "") + "," + os.environ.get("TT_EXCLUDE", "")).split(",") if e.strip()}
     to = ",".join(e.strip() for e in to.split(",") if e.strip() and e.strip().lower() not in drop)
     if not to: sys.exit("TT_TO is empty after exclusions")
     skip = drop | {e.strip().lower() for e in to.split(",") if e.strip()}
     cc = list(dict.fromkeys(e.strip() for e in (os.environ.get("TT_CC", "") + "," + os.environ.get("TT_CC_EXTRA", "")).split(",")
-                            if e.strip() and e.strip().lower() not in skip))
+                            if "@" in e and e.strip().lower() not in skip))
     muted = {u["email"] for u in get("User", ["email"], [["email", "in", cc], ["thread_notify", "=", 0]])} if cc else set()
     if muted:
-        print("moving to To (thread notifications off):", ", ".join(sorted(muted)))
+        print("moving to To (thread notifications off):", len(muted))
         to = ",".join([to] + sorted(muted)); cc = [e for e in cc if e not in muted]
     data = urllib.parse.urlencode({"recipients": to, "cc": ",".join(cc), "subject": subject,
                                    "content": html, "send_email": 1, "sender": os.environ.get("TT_FROM", "admissiondesk@gemsedu.in")}).encode()
     req = urllib.request.Request(f"{HOST}/api/method/frappe.core.doctype.communication.email.make", data=data,
                                  headers={"Authorization": AUTH, "Content-Type": "application/x-www-form-urlencoded"})
     with urllib.request.urlopen(req, timeout=120) as r: msg = json.load(r).get("message") or {}
-    print("sent", msg)
+    print("sent", msg.get("name") if isinstance(msg, dict) else "")
     if isinstance(msg, dict) and msg.get("emails_not_sent_to"):
         # the email went out, but someone was left off: fail the run so it shows red (a rerun skips, as the email exists)
-        print(f"::error::Email sent, but the CRM did not send it to: {msg['emails_not_sent_to']}"); sys.exit(1)
+        print(f"::error::Email sent, but the CRM did not send it to everyone: check the delivery status of {msg.get('name')} in the CRM"); sys.exit(1)

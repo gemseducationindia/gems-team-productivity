@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Hide the test address in this public log
+        run: t="$(jq -r '.inputs.test_to // empty' "$GITHUB_EVENT_PATH")"; if [ -n "$t" ]; then echo "::add-mask::$t"; fi
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
@@ -33,5 +35,5 @@ jobs:
           SLOT: ${{ inputs.slot }}
           TEST_TO: ${{ inputs.test_to }}
           CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
-          INTRA_TO: name@gemsedu.in
+          INTRA_TO: ${{ secrets.INTRA_TO }}   # comma-separated emails
           INTRA_CC: ""

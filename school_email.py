@@ -218,8 +218,8 @@ Enrolments = blocking fee paid or enrolled; "so far" counts the whole admissions
     data = urllib.parse.urlencode({"recipients": ",".join(to), "cc": ",".join(cc), "subject": subject, "content": html,
                                    "send_email": 1, "sender": os.environ.get("TT_FROM", "admissiondesk@gemsedu.in")}).encode()
     msg = json.loads(call(f"{HOST}/api/method/frappe.core.doctype.communication.email.make", data)).get("message") or {}
-    print(f"{key}: sent", msg)
+    print(f"{key}: sent", msg.get("name") if isinstance(msg, dict) else "")   # never print an address, run logs are public
     if isinstance(msg, dict) and msg.get("emails_not_sent_to"):
-        print(f"::error::{key}: email sent, but the CRM did not send it to: {msg['emails_not_sent_to']}"); FAILED = True
+        print(f"::error::{key}: email sent, but the CRM did not send it to everyone: check the delivery status of {msg.get('name')} in the CRM"); FAILED = True
 
 if FAILED: sys.exit(1)

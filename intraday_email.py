@@ -207,7 +207,8 @@ if SEND:
     subject = f"Counsellor Inputs: {t12(SLOT)} {title}, {DAY.day} {DAY.strftime('%b %Y')}"
     if TEST_TO: to, cc, subject = [TEST_TO], [], "TEST - " + subject
     else:
-        to = [e.strip() for e in os.environ.get("INTRA_TO", "name@gemsedu.in").split(",") if e.strip()]
+        to = [e.strip() for e in os.environ.get("INTRA_TO", "").split(",") if e.strip()]   # secret: never print an address, run logs are public
+        if not to: sys.exit("INTRA_TO is not set")
         cc = [e.strip() for e in os.environ.get("INTRA_CC", "").split(",") if e.strip() and e.strip() not in to]
         if not FORCE and get("Communication", ["name"], [["subject", "=", subject], ["sent_or_received", "=", "Sent"]]):
             print("already sent, skipping:", subject); sys.exit(0)
@@ -217,6 +218,6 @@ if SEND:
     data = urllib.parse.urlencode({"recipients": ",".join(to), "cc": ",".join(cc), "subject": subject, "content": html,
                                    "send_email": 1, "sender": os.environ.get("TT_FROM", "admissiondesk@gemsedu.in")}).encode()
     msg = json.loads(call(f"{HOST}/api/method/frappe.core.doctype.communication.email.make", data)).get("message") or {}
-    print("sent", msg)
+    print("sent", msg.get("name") if isinstance(msg, dict) else "")
     if isinstance(msg, dict) and msg.get("emails_not_sent_to"):
-        print(f"::error::Email sent, but the CRM did not send it to: {msg['emails_not_sent_to']}"); sys.exit(1)
+        print(f"::error::Email sent, but the CRM did not send it to everyone: check the delivery status of {msg.get('name')} in the CRM"); sys.exit(1)

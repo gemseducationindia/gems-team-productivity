@@ -5,7 +5,8 @@
 # 7:45 pm backup had not run by 9:44 pm). central_email.py skips sending if the day's email already went out, so the extra
 # starts never send twice. It also refuses to send outside Mon-Sat 7-10 pm IST (GitHub can start a schedule hours
 # late: on 22 Nov the Saturday backup ran at 2:03 am IST Sunday), on Sundays, or when the day has no calls or visits.
-# Needs secrets CRM_TOKEN ("key:secret"), TT_TO and TT_CC (comma-separated emails); TT_CC_EXTRA below adds more CC.
+# Needs secrets CRM_TOKEN ("key:secret") and these comma-separated email lists ("none" for nobody): TT_TO, TT_CC, TT_CC_EXTRA
+# (more CC), TT_CC_EXCLUDE (taken off the CC), TT_EXCLUDE (taken off To and CC). Never write an address in this file: it is public.
 name: Central team email
 on:
   workflow_dispatch:
@@ -33,9 +34,6 @@ jobs:
           CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
           TT_TO: ${{ secrets.TT_TO }}
           TT_CC: ${{ secrets.TT_CC }}
-          # extra CC added without editing the secret (Jay, 4 Dec: Arunachalam)
-          TT_CC_EXTRA: name@gemsedu.in
-          # taken off the CC without editing the secret (Jay, 15 Dec: himself)
-          TT_CC_EXCLUDE: name@gemsedu.in
-          # taken off To and CC without editing the secrets (Jay, 17 Dec)
-          TT_EXCLUDE: name@gemsedu.in,name@gemsedu.in,name@gemsedu.in
+          TT_CC_EXTRA: ${{ secrets.TT_CC_EXTRA }}
+          TT_CC_EXCLUDE: ${{ secrets.TT_CC_EXCLUDE }}
+          TT_EXCLUDE: ${{ secrets.TT_EXCLUDE }}

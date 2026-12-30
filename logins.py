@@ -6,7 +6,7 @@
     python logins.py add "name@gemsedu.in" "GMS Vikhroli" --password "..."  # set your own password
     python logins.py password "name@gemsedu.in" "old password" "new password"   # same key pair, so nothing else changes
     python logins.py remove "name@gemsedu.in"
-    python logins.py counsellor "Arya" "name@gemsedu.in" --password "..."   # a central counsellor: own Central desk row + own calls
+    python logins.py counsellor "Name" "name@gemsedu.in" --password "..."   # a central counsellor: own Central desk row + own calls
     python logins.py list
     python logins.py business "name@gemsedu.in" on     # also show the Business tab, for the login's campuses only
     python logins.py dispatch-token "github_pat_..."   # lets Corporate's Refresh button start a CRM pull (see README)
