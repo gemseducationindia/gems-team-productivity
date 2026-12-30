@@ -514,7 +514,7 @@ def main():
                app_rate=round(app_rate, 3), funnel=fun, email=email, forecast=fc, group=group, drivers=drivers, scenarios=scen,
                actions=acts, risk=risk, trend=trend, cstats=cstats, refs=REF, open=dict(Counter(r["stage"] for r in open_)))
     json.dump(out, open(sys.argv[2], "w"), separators=(",", ":"), default=str)
-    print(f"predict: {group['total']:.0f} admissions forecast by {SEASON_END} (P10-P90 {group['lo']}-{group['hi']}), target {group['target']}, {len(open_)} open leads scored")
+    print("predict: built")   # run logs are public: never print forecasts or targets here
 
 
 if __name__ == "__main__":
