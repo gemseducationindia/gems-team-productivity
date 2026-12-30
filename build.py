@@ -5,7 +5,7 @@ Same rules as the Insights dashboards it replaces (Central Desk Productivity, Sc
   (lead owner) or are assigned to (open ToDo).
 - School team = enabled users with a CRM Territory User Permission, minus central counsellors and System Managers (campus
   managers included, as in Insights). They are credited for leads where they are the lead owner, once per campus they cover.
-- Zainab (left; Vikhroli) shows on the School tab, so her calls are in the team totals (EXTRA_SCHOOL below). The shared Admissions
+- Counsellors who have left still show, so their calls are in the team totals (EXTRA_PEOPLE below). The shared Admissions
   desk login is NOT central desk (Jay, 4 Dec 2026): its calls are 0-second unanswered rings on the main line, so it is left out.
 - Calls = Exotel call logs only, so every number tallies with Exotel (Jay, 18 Nov 2026). Manual logs (the call-outcome popup
   saved on top of an Exotel call) are left out: they double-counted calls. The nightly Exotel sync (gems-call-audit-data
@@ -28,7 +28,7 @@ Same rules as the Insights dashboards it replaces (Central Desk Productivity, Sc
 - Untouched = status New, the number was never dialled and no call is linked to the lead.
 CRM datetimes are stored in IST, so their date part is the IST date.
 
-Env: CRM_TOKEN ("key:secret"), or FRAPPE_API_KEY + FRAPPE_API_SECRET.
+Env: CRM_TOKEN ("key:secret"), or FRAPPE_API_KEY + FRAPPE_API_SECRET; EXTRA_PEOPLE (JSON, see below).
 """
 import hashlib, json, os, re, sys, time, urllib.parse, urllib.request
 from collections import defaultdict
@@ -71,11 +71,16 @@ person_id = lambda uid: hashlib.sha256(("gems-productivity:person:" + uid.split(
 
 # Callers the role rules above miss (Jay, 23 Nov 2026): counsellors who have left, whose logins are disabled. The shared
 # admissiondesk@ login was here too until 4 Dec 2026; Jay: it is not central desk (only Arya, Minakshi, Ritu are).
-EXTRA_SCHOOL = {"name@gemsedu.in": ("Zainab", "GEMS Millennium School - Vikhroli")}
-# Central counsellors who have left (logins disabled 18 Dec 2026, Jay): keep their past numbers on the Central desk tab.
-EXTRA_CENTRAL = {"name@gemsedu.in": "Minakshi Sharma", "name@gemsedu.in": "Ritu Sharma"}
-# View-only school logins (principals, Jay 7 Dec 2026): they have a campus permission but take no leads, so no School tab row.
-NOT_SCHOOL = {"name@gemsedu.in"}   # GEMS Jodhpur principal
+# They come from the EXTRA_PEOPLE secret, as this repo is public. Shape:
+#   {"school": {"<login>": ["<first name>", "<campus>"]}, "central": {"<login>": "<full name>"}, "not_school": ["<login>"]}
+try:
+    _x = json.loads(os.environ.get("EXTRA_PEOPLE", ""))
+    EXTRA_SCHOOL = {u: (n, c) for u, (n, c) in _x["school"].items()}
+    EXTRA_CENTRAL, NOT_SCHOOL = dict(_x["central"]), set(_x["not_school"])
+except (ValueError, KeyError, TypeError, AttributeError):
+    sys.exit("EXTRA_PEOPLE is not set or not valid (see build.py)")   # never print it: run logs are public
+# central: central counsellors who have left (Jay, 18 Dec 2026): keep their past numbers on the Central desk tab.
+# not_school: view-only school logins (principals, Jay 7 Dec 2026): a campus permission but no leads, so no School tab row.
 central = sorted({u for u, r in roles.items() if "GEMS Central Counsellor" in r and "System Manager" not in r} | set(EXTRA_CENTRAL))
 for u, n in EXTRA_CENTRAL.items(): full.setdefault(u, n)
 perms = get("User Permission", ["user", "for_value"], [["allow", "=", "CRM Territory"]])

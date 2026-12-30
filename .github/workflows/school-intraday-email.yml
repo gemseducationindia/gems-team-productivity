@@ -29,3 +29,4 @@ jobs:
           SLOT: ${{ inputs.slot }}
           TEST_TO: ${{ inputs.test_to }}
           CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+          EXTRA_PEOPLE: ${{ secrets.EXTRA_PEOPLE }}   # staff build.py needs by name

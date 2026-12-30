@@ -32,6 +32,7 @@ jobs:
         env:
           REPORT_DATE: ${{ inputs.date }}
           CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+          EXTRA_PEOPLE: ${{ secrets.EXTRA_PEOPLE }}   # staff build.py needs by name
           TT_TO: ${{ secrets.TT_TO }}
           TT_CC: ${{ secrets.TT_CC }}
           TT_CC_EXTRA: ${{ secrets.TT_CC_EXTRA }}

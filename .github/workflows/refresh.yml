@@ -15,7 +15,7 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install cryptography==43.0.3 numpy==2.1.3
       - run: python build.py productivity.json
-        env: {CRM_TOKEN: "${{ secrets.CRM_TOKEN }}"}
+        env: {CRM_TOKEN: "${{ secrets.CRM_TOKEN }}", EXTRA_PEOPLE: "${{ secrets.EXTRA_PEOPLE }}"}
       - run: python business.py business.json
         env: {CRM_TOKEN: "${{ secrets.CRM_TOKEN }}", TARGETS_JSON: "${{ secrets.TARGETS_JSON }}"}
       - name: Predictive model (a failure never blocks the dashboard)
