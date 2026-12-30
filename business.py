@@ -28,6 +28,7 @@ Env: CRM_TOKEN ("key:secret"), or FRAPPE_API_KEY + FRAPPE_API_SECRET.
 """
 import json, os, re, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
+import targets
 
 HOST = "https://gemseducation.m.frappe.cloud"
 TOKEN = (os.environ.get("CRM_TOKEN") or f"{os.environ['FRAPPE_API_KEY']}:{os.environ['FRAPPE_API_SECRET']}").strip()
@@ -163,13 +164,8 @@ out = {"generated": now.strftime("%Y-%m-%dT%H:%M"), "today": now.strftime("%Y-%m
        "leads": [[ci(t), gi(g), a, b, c, p] for t, g, a, b, c, p in leads],
        "wait": [[ci(t), gi(g), d] for t, g, d in wait],
        "deals": [[ci(t), gi(g), *r[:-1], bi(r[-1])] for t, g, *r in deals]}   # last item = index into boards
-# 2027-28 admission targets (targets.json): annual target per campus + monthly phasing; edit that file to change them
-T = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "targets.json")))
-if sum(T["phasing"].values()) != 100: sys.exit("targets.json: phasing must add to 100")
-for t in T["targets"]:
-    if t not in campuses: sys.exit(f"targets.json: {t} is not a Business tab campus")
-out["phase"] = sorted(T["phasing"].items())
-out["tgt"] = [[ci(t), n] for t, n in T["targets"].items()]
+# 2027-28 admission targets: annual target per campus + monthly phasing, from the TARGETS_JSON secret (targets.py)
+out["phase"], out["tgt"] = targets.load(campuses)
 json.dump(out, open(sys.argv[1] if len(sys.argv) > 1 else "business.json", "w"), separators=(",", ":"))
 rev = sum(p for d in deals for p, _ in d[4]); disc = sum(x for d in deals for _, x in d[4])
 print(f"business: {sum(1 for r in leads if r[2])} leads, {sum(1 for r in leads if r[5] == 'H')} hot + {sum(1 for r in leads if r[5] == 'W')} warm in pipeline, {len(wait)} applications, {len(deals)} new admissions, revenue {rev:,.0f}, discount {disc:,.0f}, billing {rev - disc:,.0f}")

@@ -29,7 +29,7 @@ import numpy as np
 HOST = "https://gemseducation.m.frappe.cloud"
 IST = timezone(timedelta(hours=5, minutes=30))
 EXCLUDED = {"GEMS Millennium School - Raipur"}
-SEASON_END = "2027-04-30"   # last month of the targets.json phasing
+SEASON_END = "2027-04-30"   # last month of the targets phasing (targets.py)
 BOOK_DAYS, ADMIT_DAYS = 30, 21
 REBOOK = (0.25, 0.10, 0.03)   # chance a family who missed a visit books and comes again: missed within 30 / 60 / older days
 SPREAD = 0.20                  # forecast range: +-20% (1 sd, log scale) on every campus's conversion rates, on top of chance

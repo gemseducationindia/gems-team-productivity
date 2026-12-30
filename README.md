@@ -9,20 +9,20 @@ each school manager's login sees only the School tab for their campuses: https:/
 
 - `build.py` pulls users, campus permissions, all calls (incoming + outgoing), leads, open assignments and visits from the CRM and writes
   `productivity.json` (first names and counts only, no lead names or numbers). The rules are at the top of the file.
-- `targets.json` holds the 2027-28 admission target per campus and the monthly phasing; the Business tab shows Target, % Ach and Target to Date from it. Edit it to change a target.
+- `targets.py` reads the 2027-28 admission target per campus and the monthly phasing from the `TARGETS_JSON` secret (never kept in this public repo); the Business tab shows Target and % Ach from it. To change a target, paste the whole updated JSON into that secret (Settings → Secrets and variables → Actions); it shows after the next refresh.
 - `business.py` pulls leads, visits, new admissions and their fee rows and writes `business.json` (Business tab, Corporate only).
   Capacity and carry forward are read from the capacities CTE in Insights query `br59hj57ib`, so edit them there.
 - `publish.py productivity.json _site business.json` copies `site/` and writes one encrypted file per login, holding only that login's data.
   The workflow force-pushes the result to the `gh-pages` branch as a single commit.
 - `logins.py` adds or removes logins (see below). Logins are in `logins.json`: each has an RSA key pair whose private half is
   encrypted with the password, so the refresh job never needs passwords and adding a login needs no secret.
-- Secret: `CRM_TOKEN` (`api_key:api_secret` of the CRM API user) in Settings → Secrets and variables → Actions.
+- Secrets: `CRM_TOKEN` (`api_key:api_secret` of the CRM API user) and `TARGETS_JSON` (admission targets) in Settings → Secrets and variables → Actions.
 
 ## Predictive model (predict/)
 
 `predict.py business.json predict.json` re-trains three models on every refresh (enquiry → visit booked, booked → turned up,
 visited → admission; numpy logistic regression, hold-out AUC shown on the page), scores every open lead, and forecasts
-admissions per campus to the season end against `targets.json`. `publish.py` encrypts it for admin logins only
+admissions per campus to the season end against the targets (`TARGETS_JSON`). `publish.py` encrypts it for admin logins only
 (`predict/<file>`); the page is https://gemseducationindia.github.io/gems-team-productivity/predict/ and uses the dashboard's
 sign-in. It is linked from nowhere (no dashboard or Reports Hub link, Jay 18 Dec): open it by URL. A failed model run never blocks the dashboard refresh. Rules are at the top of `predict.py`.
 

@@ -781,7 +781,7 @@ label.ck.gby { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     }
     return rows.filter(keep);
   }
-  // 2027-28 targets (targets.json): annual target per campus, target to date = finished months + today's share of this month
+  // 2027-28 targets (targets.py): annual target per campus, target to date = finished months + today's share of this month
   function tgtOf(cs) {
     const T = new Map(D.biz.tgt || []), ph = D.biz.phase || [], t = D.biz.today, ym = t.slice(0, 7);
     const dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate(), frac = (m) => (m < ym ? 1 : m === ym ? +t.slice(8, 10) / dim : 0);

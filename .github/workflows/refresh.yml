@@ -17,7 +17,7 @@ jobs:
       - run: python build.py productivity.json
         env: {CRM_TOKEN: "${{ secrets.CRM_TOKEN }}"}
       - run: python business.py business.json
-        env: {CRM_TOKEN: "${{ secrets.CRM_TOKEN }}"}
+        env: {CRM_TOKEN: "${{ secrets.CRM_TOKEN }}", TARGETS_JSON: "${{ secrets.TARGETS_JSON }}"}
       - name: Predictive model (a failure never blocks the dashboard)
         run: python predict.py business.json predict.json || echo "::warning::predict.py failed"
         env: {CRM_TOKEN: "${{ secrets.CRM_TOKEN }}"}
